@@ -9,7 +9,7 @@ Claude skill / Claude Code plugin: whenever Claude recommends a product to buy, 
 
 Amazon's European storefronts (.de, .fr, .it, .es, .nl, .com.be, .pl, .se, .ie, .co.uk) are always checked too: Claude compares them, keeps offers sold by Amazon that ship to your country, and still adds at least one non-Amazon shop.
 
-Links always point to the product page of the recommended item (never a home, category or search page), always come from a real search, never invented, with price, stock and what could not be verified. A list of well-known shops per country is included as a starting point ([`references/retailers.md`](skills/liens-achat-europe/references/retailers.md)).
+Links always point to the product page of the recommended item (never a home, category or search page), only for items shown in stock on that page, always come from a real search, never invented, with price, stock and what could not be verified. A list of well-known shops per country is included as a starting point ([`references/retailers.md`](skills/liens-achat-europe/references/retailers.md)).
 
 ## Install
 

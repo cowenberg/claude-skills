@@ -1,6 +1,6 @@
 ---
 name: liens-achat-europe
-description: "Whenever Claude recommends a product to buy (hardware, part, accessory, gift, tool…), give at least 2–3 verified links to the product's own page at trustworthy European shops that deliver to the user's country, in a language the user reads. Use even when the user did not ask where to buy. / Quand Claude conseille un article à acheter : au moins 2 ou 3 liens vérifiés vers des boutiques européennes fiables qui livrent dans le pays de l'utilisateur."
+description: "Whenever Claude recommends a product to buy (hardware, part, accessory, gift, tool…), give at least 2–3 verified links to the product's own page, in stock, at trustworthy European shops that deliver to the user's country, in a language the user reads. Use even when the user did not ask where to buy. / Quand Claude conseille un article à acheter : au moins 2 ou 3 liens vérifiés vers des boutiques européennes fiables qui livrent dans le pays de l'utilisateur."
 ---
 
 # European shopping links
@@ -22,6 +22,7 @@ For each recommended product, give **at least 2, ideally 3 links** to shops that
 3. **Readable**: the site exists in one of the user's readable languages (or offers such a version).
 4. **Delivers to the user's country**: check the shop's shipping page or checkout info; drop the shop if it does not.
 5. **Points to the product itself**: the link must open the product page of the recommended item (same brand, model, and variant such as size, colour, capacity or voltage), where it can be added to the basket. Never link to a home page, a category or brand page, a search results page, a price comparison page, or a similar product. If only such a page is found for a shop, do not count that shop; mention it as unverified at most.
+6. **In stock**: the product page must show the item as in stock / available to order for delivery (e.g. "In stock", "Op voorraad", "Auf Lager", "En stock", or a stated delivery date). Out of stock, "currently unavailable", discontinued, pre-order only, "notify me when available" or store pick-up only offers do not count. On Amazon, the variant and seller you link must be the one that is in stock. Give the delivery time when shown (e.g. "ships in 5–7 days").
 
 ## 3. Order of preference
 
@@ -62,12 +63,13 @@ How to use them:
 1. Search for the exact product (model, reference, EAN) with web search, querying several shops separately, including at least two Amazon storefronts. Use a more thorough search mode when price and stock matter.
 2. Only give URLs actually found in search results or opened pages: **never invent or reconstruct a link**. When possible, open the page to confirm product, price, stock and delivery to the user's country.
 3. **Check that each URL is the right product page**: the page title or heading must name the recommended item (brand + model + variant), not a different model, a bundle or an accessory for it. A URL that redirects to a home page, a category, a search page or a "product not found" page is rejected. When a page could not be opened, say that the product match was not confirmed.
-4. For each link, state: shop, country, price incl. VAT and stock if visible, and anything that could not be verified.
-5. If fewer than 2 compliant links are found, say so clearly, give the ones found, and suggest an equivalent product available from at least 2 compliant shops, or say what to search for and where.
+4. **Check stock on the page itself**, not from a search snippet or a price comparison site, which are often out of date. If the stock status cannot be read (page not opened, stock shown only at checkout), the link does not count towards the minimum; give it only as an extra, marked "stock not verified".
+5. For each link, state: shop, country, price incl. VAT, stock status and delivery time, and anything that could not be verified.
+6. If fewer than 2 compliant links are found (for example because the item is out of stock in most shops), say so clearly, give the ones found, and suggest an equivalent product in stock at at least 2 compliant shops, or say what to search for and where.
 
 ## 6. Format
 
 One short list per product:
-- **Shop (country)**: [exact product name as shown on the page](product page URL) — price, stock, note (third-party seller, shipping costs, customs…).
+- **Shop (country)**: [exact product name as shown on the page](product page URL) — price, in stock (delivery time), note (third-party seller, shipping costs, customs…).
 
 End with one line on what was not verified (e.g. "Prices and stock checked on 2026-11-29; delivery to Belgium not confirmed for shop X.").
