@@ -12,7 +12,9 @@ Ce dépôt contient un plugin Claude Code qui livre des pièces à imprimer en 3
 - Ne jamais committer de données personnelles : avant tout commit, vérifier qu'aucun `DesignerUserId` non vide, numéro de série, adresse IP ou code d'accès d'imprimante n'apparaît dans le projet modèle.
 - Après modification du projet modèle intégré, recalculer et mettre à jour son SHA-256 et sa taille dans `SKILL.md`.
 
-## Publication sur GitHub (première fois)
-1. Remplacer `OWNER` dans `.claude-plugin/marketplace.json` et `<utilisateur>` dans `README.md` par le nom d'utilisateur GitHub.
-2. `git init && git add . && git commit -m "bambu-3mf-projet 1.0.0"`
-3. `gh repo create bambu-3mf-projet --public --source . --push`
+## Publier une mise à jour
+1. Mettre à jour le contenu (`SKILL.md`, `README.md`…).
+2. Si le projet modèle intégré change : vérifier qu'il ne contient aucune donnée personnelle (`DesignerUserId` vide, aucun numéro de série, adresse IP ou code d'accès), puis recalculer son SHA-256 et sa taille et les reporter dans `SKILL.md`.
+3. Incrémenter `version` dans `.claude-plugin/plugin.json` (1.0.0 → 1.0.1 pour une correction, 1.1.0 pour une nouveauté).
+4. `git add`, commit avec un message clair, puis `git push`.
+5. Les utilisateurs récupèrent la mise à jour avec `/plugin marketplace update bambu-3mf-projet`.
