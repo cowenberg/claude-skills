@@ -1,0 +1,45 @@
+---
+name: liens-achat-europe
+description: "Whenever Claude recommends a product to buy (hardware, part, accessory, gift, tool…), give at least 2–3 verified links to trustworthy European shops that deliver to the user's country, in a language the user reads. Use even when the user did not ask where to buy. / Quand Claude conseille un article à acheter : au moins 2 ou 3 liens vérifiés vers des boutiques européennes fiables qui livrent dans le pays de l'utilisateur."
+---
+
+# European shopping links
+
+Apply this every time you recommend a product to buy, even if the user did not explicitly ask where to buy it. Write your answer in the user's language.
+
+## 1. Work out the delivery context
+
+Before searching, determine:
+- **Delivery country**: from the conversation, the user's stated location, memory or project instructions (e.g. a CLAUDE.md line such as "I live in Belgium"). If it is unknown, ask once in a short question, or, if you must answer straight away, state the assumption you made (e.g. "assuming delivery in France").
+- **Readable languages**: the user's language plus English, unless the user says otherwise.
+- **Currency**: the delivery country's currency (EUR, CHF, GBP, SEK, PLN…).
+
+## 2. Rules for every link
+
+For each recommended product, give **at least 2, ideally 3 links** to shops that meet all of these:
+1. **In Europe**: shop based in the EU/EEA, Switzerland or the United Kingdom. When the shop and the delivery country are on opposite sides of a customs border (EU ↔ UK, EU ↔ Switzerland, EU ↔ Norway), say so: import VAT, duties and handling fees may apply.
+2. **Trustworthy**: well-known retailer, the brand's official store or authorised distributor, or a recognised professional supplier. No Temu, AliExpress, Wish, Shein, or unknown shops without a legal notice / company details. On a marketplace (Amazon, Bol, Cdiscount, Allegro, eBay…), prefer offers "sold and shipped by" the platform or the brand, and flag third-party sellers.
+3. **Readable**: the site exists in one of the user's readable languages (or offers such a version).
+4. **Delivers to the user's country**: check the shop's shipping page or checkout info; drop the shop if it does not.
+
+## 3. Order of preference
+
+1. Shops in the delivery country, or the local version of a European chain.
+2. Shops in neighbouring countries that ship there (same customs zone first).
+3. European specialists for the field (electronics, fasteners, photo, 3D printing, bikes, music…) and the brand's official EU/UK store.
+
+`references/retailers.md` lists well-known shops per country and per field as a starting point. It is not exhaustive and can be outdated: always confirm with a real search.
+
+## 4. Method
+
+1. Search for the exact product (model, reference, EAN) with web search, querying several shops separately. Use a more thorough search mode when price and stock matter.
+2. Only give URLs actually found in search results or opened pages: **never invent or reconstruct a link**. When possible, open the page to confirm product, price, stock and delivery to the user's country.
+3. For each link, state: shop, country, price incl. VAT and stock if visible, and anything that could not be verified.
+4. If fewer than 2 compliant links are found, say so clearly, give the ones found, and suggest an equivalent product available from at least 2 compliant shops, or say what to search for and where.
+
+## 5. Format
+
+One short list per product:
+- **Shop (country)**: [product name](URL) — price, stock, note (third-party seller, shipping costs, customs…).
+
+End with one line on what was not verified (e.g. "Prices and stock checked on 2026-11-29; delivery to Belgium not confirmed for shop X.").
