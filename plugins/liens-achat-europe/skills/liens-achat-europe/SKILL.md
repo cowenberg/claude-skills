@@ -28,16 +28,42 @@ For each recommended product, give **at least 2, ideally 3 links** to shops that
 2. Shops in neighbouring countries that ship there (same customs zone first).
 3. European specialists for the field (electronics, fasteners, photo, 3D printing, bikes, music…) and the brand's official EU/UK store.
 
+**Always check Amazon's European storefronts too** (see section 4), whatever the delivery country.
+
 `references/retailers.md` lists well-known shops per country and per field as a starting point. It is not exhaustive and can be outdated: always confirm with a real search.
 
-## 4. Method
+## 4. Amazon in Europe
 
-1. Search for the exact product (model, reference, EAN) with web search, querying several shops separately. Use a more thorough search mode when price and stock matter.
+Amazon's European storefronts are trustworthy retailers when the offer is sold by Amazon itself, and they often ship across borders. Consider all of them, not only the one for the user's country:
+
+| Storefront | Country | Notes |
+|---|---|---|
+| amazon.de | Germany | Widest catalogue, often the lowest price; English interface available |
+| amazon.fr | France | |
+| amazon.it | Italy | |
+| amazon.es | Spain | English interface available |
+| amazon.nl | Netherlands | English interface available |
+| amazon.com.be | Belgium | French, Dutch and English |
+| amazon.pl | Poland | English interface available |
+| amazon.se | Sweden | English interface available |
+| amazon.ie | Ireland | |
+| amazon.co.uk | United Kingdom | Outside the EU: customs for EU deliveries (Amazon often shows an "import fees deposit" at checkout) |
+
+How to use them:
+1. Start with the user's local storefront (or the nearest one if their country has none, e.g. Luxembourg, Austria, Portugal), then compare with amazon.de, amazon.fr and others that deliver there. Recommend the storefront with the best total price (item + shipping + any import fees), and mention a notably cheaper alternative storefront.
+2. **Check delivery**: the product page must not say the item cannot be shipped to the selected location. Many items sold by Amazon ship within the EU, but third-party offers often do not.
+3. **Check the seller**: "Ships from and sold by Amazon" (or the brand's official store) is preferred. For third-party sellers, give the seller's name and rating, or skip the offer.
+4. The same product usually has the same ASIN on every storefront. A link built as `https://www.amazon.<tld>/dp/<ASIN>` is allowed **only after opening it** and confirming it shows the right product; otherwise give only URLs found in search results. Strip tracking and affiliate parameters from Amazon URLs (keep `/dp/<ASIN>`).
+5. **Diversity**: count all Amazon storefronts as one retailer for the "at least 2 links" rule. Give the best Amazon offer plus at least one non-Amazon shop, unless no other compliant shop sells the product (say so).
+
+## 5. Method
+
+1. Search for the exact product (model, reference, EAN) with web search, querying several shops separately, including at least two Amazon storefronts. Use a more thorough search mode when price and stock matter.
 2. Only give URLs actually found in search results or opened pages: **never invent or reconstruct a link**. When possible, open the page to confirm product, price, stock and delivery to the user's country.
 3. For each link, state: shop, country, price incl. VAT and stock if visible, and anything that could not be verified.
 4. If fewer than 2 compliant links are found, say so clearly, give the ones found, and suggest an equivalent product available from at least 2 compliant shops, or say what to search for and where.
 
-## 5. Format
+## 6. Format
 
 One short list per product:
 - **Shop (country)**: [product name](URL) — price, stock, note (third-party seller, shipping costs, customs…).

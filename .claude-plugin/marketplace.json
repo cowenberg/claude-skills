@@ -6,6 +6,11 @@
       "name": "bambu-3mf-projet",
       "source": "./plugins/bambu-3mf-projet",
       "description": "Projets Bambu Studio (.3mf) prêts à imprimer pour Bambu Lab A1."
+    },
+    {
+      "name": "liens-achat-europe",
+      "source": "./plugins/liens-achat-europe",
+      "description": "Liens d'achat vérifiés vers des boutiques européennes fiables (sites Amazon européens compris) qui livrent dans le pays de l'utilisateur."
     }
   ]
 }

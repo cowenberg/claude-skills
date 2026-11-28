@@ -4,7 +4,7 @@ Not exhaustive and may be outdated. Always confirm with a real search that the s
 
 ## Pan-European (several country sites)
 
-- **General**: Amazon (.de, .fr, .it, .es, .nl, .com.be, .se, .pl, .co.uk), eBay (brand stores and professional sellers only).
+- **General**: Amazon (.de, .fr, .it, .es, .nl, .com.be, .pl, .se, .ie, .co.uk; see SKILL.md section 4), eBay (brand stores and professional sellers only).
 - **Electronics / IT**: MediaMarkt, Saturn (DE), Fnac, Conrad, Reichelt, Alternate, Coolblue (NL/BE/DE), Elgiganten/Elkjøp/Gigantti (Nordics), Mouser and Digi-Key EU, RS Components, Farnell.
 - **DIY / tools**: Leroy Merlin, Hornbach, OBI, Bauhaus, Würth, Fabory, ManoMano.
 - **Photo / video**: Kamera Express (NL/BE/DE), Foto Koch, Calumet, Digit-Photo (FR).
@@ -21,14 +21,14 @@ Not exhaustive and may be outdated. Always confirm with a real search that the s
 | Germany | Amazon.de, MediaMarkt, Saturn, Otto, Cyberport, Alternate, Notebooksbilliger, Conrad, Reichelt, OBI, Hornbach |
 | Netherlands | Bol.com, Coolblue, MediaMarkt.nl, Amazon.nl, Alternate.nl, Azerty, Gamma, Praxis |
 | Luxembourg | Amazon (.fr/.de/.com.be), Cactus, Hifi International, Kamera Express |
-| Austria | Amazon.de, MediaMarkt.at, Cyberport.at, Geizhals (price comparison), Hornbach.at |
+| Austria | Amazon.de (main storefront for Austria), MediaMarkt.at, Cyberport.at, Geizhals (price comparison), Hornbach.at |
 | Switzerland | Digitec Galaxus, Brack, Interdiscount, Fust, Microspot (customs if shipped from the EU) |
 | Spain | Amazon.es, El Corte Inglés, MediaMarkt.es, PcComponentes, Leroy Merlin |
 | Portugal | Worten, Fnac.pt, PCDiga, Amazon.es |
 | Italy | Amazon.it, MediaWorld, Unieuro, ePRICE, Leroy Merlin |
-| Ireland | Harvey Norman, Currys.ie, Amazon (.co.uk/.de, check customs for UK shipping) |
+| Ireland | Amazon.ie, Harvey Norman, Currys.ie (Amazon.co.uk: check customs) |
 | United Kingdom | Amazon.co.uk, Argos, Currys, John Lewis, Scan, Overclockers, Screwfix (customs if shipped from the EU) |
 | Poland | Allegro (official stores), x-kom, Morele, RTV Euro AGD, Media Expert |
-| Nordics | Elgiganten / Elkjøp / Gigantti, Komplett, Proshop, Power, Clas Ohlson, Prisjakt / PriceRunner (price comparison) |
+| Nordics | Amazon.se, Elgiganten / Elkjøp / Gigantti, Komplett, Proshop, Power, Clas Ohlson, Prisjakt / PriceRunner (price comparison) |
 
 Price comparison sites (Idealo, Tweakers Pricewatch, Geizhals, Kieskeurig, LesNumériques, Prisjakt, PriceRunner) help find shops; link to the shop itself, not the comparison page.

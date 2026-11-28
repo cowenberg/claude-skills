@@ -8,7 +8,7 @@ Marketplace de plugins Claude Code regroupant mes compétences (skills). Chaque 
 - `README.md` : liste des plugins et installation.
 - `LICENSE` : licence MIT, valable pour tout le dépôt.
 
-Plugins actuels : `bambu-3mf-projet`.
+Plugins actuels : `bambu-3mf-projet`, `liens-achat-europe`.
 
 ## Règles
 - Ne jamais committer de données personnelles (nom, e-mail, identifiants de compte, adresses IP, clés, numéros de série).

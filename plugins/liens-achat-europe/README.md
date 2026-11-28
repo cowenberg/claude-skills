@@ -7,6 +7,8 @@ Claude skill / Claude Code plugin: whenever Claude recommends a product to buy, 
 - readable in your language or in English;
 - delivering to **your** country (detected from the conversation or your instructions, asked once otherwise).
 
+Amazon's European storefronts (.de, .fr, .it, .es, .nl, .com.be, .pl, .se, .ie, .co.uk) are always checked too: Claude compares them, keeps offers sold by Amazon that ship to your country, and still adds at least one non-Amazon shop.
+
 Links always come from a real search, never invented, with price, stock and what could not be verified. A list of well-known shops per country is included as a starting point ([`references/retailers.md`](skills/liens-achat-europe/references/retailers.md)).
 
 ## Install
@@ -14,11 +16,11 @@ Links always come from a real search, never invented, with price, stock and what
 **Claude Code**
 
 ```
-/plugin marketplace add cowenberg/liens-achat-europe
-/plugin install liens-achat-europe@liens-achat-europe
+/plugin marketplace add cowenberg/claude-skills
+/plugin install liens-achat-europe@claude-skills
 ```
 
-**claude.ai / Claude desktop**: download the [`skills/liens-achat-europe`](skills/liens-achat-europe) folder as a zip and upload it under *Settings → Capabilities → Skills*.
+**claude.ai / Claude desktop**: zip the [`skills/liens-achat-europe`](skills/liens-achat-europe) folder and upload it under *Settings → Capabilities → Skills*.
 
 ## Tell Claude where you live (optional)
 
@@ -34,10 +36,10 @@ Without it, Claude asks once or states the country it assumed.
 
 ## Français
 
-Compétence Claude : quand Claude conseille un article à acheter, il donne **au moins 2 ou 3 liens vérifiés** vers des boutiques européennes fiables, lisibles dans ta langue ou en anglais, qui livrent dans **ton** pays (déduit de la conversation ou de tes instructions, sinon demandé une fois). Les liens viennent toujours d'une vraie recherche, jamais inventés, avec prix, stock et ce qui n'a pas pu être vérifié.
+Compétence Claude : quand Claude conseille un article à acheter, il donne **au moins 2 ou 3 liens vérifiés** vers des boutiques européennes fiables, lisibles dans ta langue ou en anglais, qui livrent dans **ton** pays, en comparant aussi les sites Amazon européens, (déduit de la conversation ou de tes instructions, sinon demandé une fois). Les liens viennent toujours d'une vraie recherche, jamais inventés, avec prix, stock et ce qui n'a pas pu être vérifié.
 
 Installation : voir ci-dessus. Pour indiquer ton pays, ajoute par exemple à tes instructions : « J'habite en Belgique ; les livraisons se font là-bas. »
 
 ## License
 
-MIT
+MIT, see [LICENSE](../../LICENSE).
