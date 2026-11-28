@@ -1,5 +1,10 @@
 {
   "name": "liens-achat-europe",
-  "version": "1.0.0",
-  "description": "Quand Claude conseille un article à acheter, il donne au moins 2 ou 3 liens vérifiés vers des boutiques européennes fiables, en français ou en anglais, qui livrent en Belgique."
+  "version": "2.0.0",
+  "description": "Whenever Claude recommends a product, it gives at least 2-3 verified links to trustworthy European shops that deliver to the user's country.",
+  "author": { "name": "cowenberg" },
+  "homepage": "https://github.com/cowenberg/liens-achat-europe",
+  "repository": "https://github.com/cowenberg/liens-achat-europe",
+  "license": "MIT",
+  "keywords": ["shopping", "europe", "links", "retail", "skill"]
 }

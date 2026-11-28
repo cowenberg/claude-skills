@@ -1,19 +1,43 @@
 # liens-achat-europe
 
-Plugin Claude Code (compétence) : quand Claude conseille un article à acheter, il donne **au moins 2 ou 3 liens** vers des boutiques :
+Claude skill / Claude Code plugin: whenever Claude recommends a product to buy, it gives **at least 2–3 verified links** to shops that are:
 
-- basées en Europe (UE/EEE, Suisse, Royaume-Uni avec avertissement douane) ;
-- fiables (enseignes connues, distributeurs officiels, pas de Temu/AliExpress/Wish) ;
-- lisibles en français ou en anglais ;
-- qui livrent en Belgique.
+- based in Europe (EU/EEA, Switzerland, United Kingdom, with a customs warning across borders);
+- trustworthy (well-known retailers, official brand stores, authorised distributors; no Temu/AliExpress/Wish/Shein);
+- readable in your language or in English;
+- delivering to **your** country (detected from the conversation or your instructions, asked once otherwise).
 
-Les liens sont toujours issus d'une vraie recherche, jamais inventés, avec prix, stock et points non vérifiés.
+Links always come from a real search, never invented, with price, stock and what could not be verified. A list of well-known shops per country is included as a starting point ([`references/retailers.md`](skills/liens-achat-europe/references/retailers.md)).
 
-## Installation (Claude Code)
+## Install
+
+**Claude Code**
 
 ```
 /plugin marketplace add cowenberg/liens-achat-europe
 /plugin install liens-achat-europe@liens-achat-europe
 ```
 
-Sur claude.ai : importer `skills/liens-achat-europe/SKILL.md` comme compétence.
+**claude.ai / Claude desktop**: download the [`skills/liens-achat-europe`](skills/liens-achat-europe) folder as a zip and upload it under *Settings → Capabilities → Skills*.
+
+## Tell Claude where you live (optional)
+
+Add a line to your instructions (claude.ai profile preferences, or `~/.claude/CLAUDE.md`), for example:
+
+```
+I live in Belgium; deliveries go there. I read French and English.
+```
+
+Without it, Claude asks once or states the country it assumed.
+
+---
+
+## Français
+
+Compétence Claude : quand Claude conseille un article à acheter, il donne **au moins 2 ou 3 liens vérifiés** vers des boutiques européennes fiables, lisibles dans ta langue ou en anglais, qui livrent dans **ton** pays (déduit de la conversation ou de tes instructions, sinon demandé une fois). Les liens viennent toujours d'une vraie recherche, jamais inventés, avec prix, stock et ce qui n'a pas pu être vérifié.
+
+Installation : voir ci-dessus. Pour indiquer ton pays, ajoute par exemple à tes instructions : « J'habite en Belgique ; les livraisons se font là-bas. »
+
+## License
+
+MIT
