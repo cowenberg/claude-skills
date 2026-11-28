@@ -1,23 +1,25 @@
-# Projet : plugin Claude Code « bambu-3mf-projet »
+# Dépôt « claude-skills »
 
-Ce dépôt contient un plugin Claude Code qui livre des pièces à imprimer en 3D sous forme de projets Bambu Studio (.3mf) déjà paramétrés.
+Marketplace de plugins Claude Code regroupant mes compétences (skills). Chaque plugin a son propre `CLAUDE.md` avec ses règles : le lire avant de modifier ce plugin.
 
 ## Structure
-- `.claude-plugin/plugin.json` : manifeste du plugin.
-- `.claude-plugin/marketplace.json` : permet `/plugin marketplace add cowenberg/bambu-3mf-projet`.
-- `skills/bambu-3mf-projet/SKILL.md` : la compétence (méthode ; taille et SHA-256 du projet modèle).
-- `skills/bambu-3mf-projet/modele_A1.3mf` : le projet modèle intégré.
-- `skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py` : le script (Python 3 seul ; `--audit` cherche les données personnelles d'un .3mf).
-- `README.md` : présentation et installation.
-- `LICENSE` : licence MIT.
+- `.claude-plugin/marketplace.json` : le marketplace `claude-skills` ; liste chaque plugin avec `source: "./plugins/<nom>"`.
+- `plugins/<nom>/` : un plugin (`.claude-plugin/plugin.json`, `skills/<skill>/SKILL.md`, `README.md`, `CLAUDE.md`).
+- `README.md` : liste des plugins et installation.
+- `LICENSE` : licence MIT, valable pour tout le dépôt.
+
+Plugins actuels : `bambu-3mf-projet`.
 
 ## Règles
-- Ne jamais committer de données personnelles : avant tout commit, vérifier qu'aucun `DesignerUserId` non vide, numéro de série, adresse IP ou code d'accès d'imprimante n'apparaît dans le projet modèle.
-- Après modification du projet modèle intégré, recalculer et mettre à jour son SHA-256 et sa taille dans `SKILL.md`.
+- Ne jamais committer de données personnelles (nom, e-mail, identifiants de compte, adresses IP, clés, numéros de série).
+- Commits avec l'identité GitHub `cowenberg` et son adresse noreply, jamais l'e-mail personnel.
+
+## Ajouter un plugin
+1. Créer `plugins/<nom>/` avec `.claude-plugin/plugin.json` (name, version 1.0.0, description, author, repository, license) et `skills/<nom>/SKILL.md`.
+2. L'ajouter dans `plugins` de `.claude-plugin/marketplace.json` avec `"source": "./plugins/<nom>"`.
+3. L'ajouter au tableau du `README.md`.
 
 ## Publier une mise à jour
-1. Mettre à jour le contenu (`SKILL.md`, `README.md`…).
-2. Si le projet modèle intégré change : vérifier qu'il ne contient aucune donnée personnelle (`DesignerUserId` vide, aucun numéro de série, adresse IP ou code d'accès ; `python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py --audit skills/bambu-3mf-projet/modele_A1.3mf` aide à le vérifier), puis recalculer son SHA-256 et sa taille et les reporter dans `SKILL.md`.
-3. Incrémenter `version` dans `.claude-plugin/plugin.json` (1.0.0 → 1.0.1 pour une correction, 1.1.0 pour une nouveauté).
-4. `git add`, commit avec un message clair, puis `git push`.
-5. Les utilisateurs récupèrent la mise à jour avec `/plugin marketplace update bambu-3mf-projet`.
+1. Suivre la procédure du `CLAUDE.md` du plugin concerné (contenu, vérifications, `version` dans son `plugin.json`).
+2. `git add`, commit avec un message clair, puis `git push`.
+3. Les utilisateurs récupèrent la mise à jour avec `/plugin marketplace update claude-skills`.
