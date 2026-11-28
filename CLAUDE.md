@@ -4,7 +4,7 @@ Ce dépôt contient un plugin Claude Code qui livre des pièces à imprimer en 3
 
 ## Structure
 - `.claude-plugin/plugin.json` : manifeste du plugin.
-- `.claude-plugin/marketplace.json` : permet `/plugin marketplace add <utilisateur>/bambu-3mf-projet`.
+- `.claude-plugin/marketplace.json` : permet `/plugin marketplace add cowenberg/bambu-3mf-projet`.
 - `skills/bambu-3mf-projet/SKILL.md` : la compétence (méthode, script, projet modèle intégré en base64 + SHA-256).
 - `README.md` : présentation et installation.
 
