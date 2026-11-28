@@ -1,0 +1,11 @@
+{
+  "name": "bambu-3mf-projet",
+  "owner": { "name": "cowenberg" },
+  "plugins": [
+    {
+      "name": "bambu-3mf-projet",
+      "source": "./",
+      "description": "Projets Bambu Studio (.3mf) prêts à imprimer pour Bambu Lab A1."
+    }
+  ]
+}
