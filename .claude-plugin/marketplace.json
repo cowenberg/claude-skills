@@ -1,0 +1,11 @@
+{
+  "name": "liens-achat-europe",
+  "owner": { "name": "cowenberg" },
+  "plugins": [
+    {
+      "name": "liens-achat-europe",
+      "source": "./",
+      "description": "Liens d'achat vérifiés vers des boutiques européennes fiables qui livrent en Belgique."
+    }
+  ]
+}

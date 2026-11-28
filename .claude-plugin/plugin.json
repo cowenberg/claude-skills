@@ -1,0 +1,5 @@
+{
+  "name": "liens-achat-europe",
+  "version": "1.0.0",
+  "description": "Quand Claude conseille un article à acheter, il donne au moins 2 ou 3 liens vérifiés vers des boutiques européennes fiables, en français ou en anglais, qui livrent en Belgique."
+}
