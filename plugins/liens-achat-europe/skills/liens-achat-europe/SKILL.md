@@ -1,6 +1,6 @@
 ---
 name: liens-achat-europe
-description: "Whenever Claude recommends a product to buy (hardware, part, accessory, gift, tool…), give 5 verified links to the product's own page, in stock, at trustworthy European shops that deliver to the user's country, in a language the user reads, with a comparison table of price, shipping cost to that country and total. Use even when the user did not ask where to buy, whatever language the conversation is in."
+description: "Whenever Claude recommends a product to buy (hardware, part, accessory, gift, tool…), give verified links (5 by default) to the product's own page, in stock, at trustworthy European shops that deliver to the user's country, in a language the user reads, with a comparison table of price, shipping cost to that country and total. Use even when the user did not ask where to buy, whatever language the conversation is in."
 ---
 
 # European shopping links
@@ -16,7 +16,15 @@ Before searching, determine:
 
 ## 2. Rules for every link
 
-For each recommended product, give **5 links** (never fewer than 3, see section 5) to **different shops** that meet all of these:
+For each recommended product, give links to **different shops**, as many as the target below, that meet all of the rules that follow.
+
+**How many links**:
+- **5 by default** (never fewer than 3, see section 5).
+- **Up to 8** when it is worth it: many sellers, large price differences between them, or an expensive item where the extra offers can save real money. Stop adding rows once they are no cheaper or faster than the ones already listed.
+- **3 per product** when you recommend more than 2 products in the same answer, to keep it short.
+- **The user's choice wins**: if the user asks for a number of offers, in the conversation or in their instructions (e.g. "always give me 10 offers"), use it.
+
+Rules for each link:
 1. **In Europe**: shop based in the EU/EEA, Switzerland or the United Kingdom. When the shop and the delivery country are on opposite sides of a customs border (EU ↔ UK, EU ↔ Switzerland, EU ↔ Norway), say so: import VAT, duties and handling fees may apply.
 2. **Trustworthy**: a large chain, the brand's official store or authorised distributor, a recognised professional supplier, **or a small independent shop that passes the trust check below**. Size is not a criterion: a small specialist with clear company details is as acceptable as a chain. No Temu, AliExpress, Wish, Shein, or shops without a legal notice / company details. On a marketplace (Amazon, Bol, Cdiscount, Allegro, eBay…), prefer offers "sold and shipped by" the platform or the brand, and flag third-party sellers.
 3. **Readable**: the site exists in one of the user's readable languages (or offers such a version).
@@ -39,7 +47,7 @@ Red flags, any one of which excludes the shop: no company details, payment only 
 2. Shops in neighbouring countries that ship there (same customs zone first).
 3. European specialists for the field (electronics, fasteners, photo, 3D printing, bikes, music, model making, sewing…), often small businesses, and the brand's official EU/UK store.
 
-**Include small shops**: do not stop at the big chains. Among the 5 links, include at least one independent or specialist shop when one meets all the rules; it often has the best price, stock of niche items, or expert advice. A small shop and a chain with the same total are equally good; mention the small one's advantages (specialist, local, faster delivery) when relevant.
+**Include small shops**: do not stop at the big chains. Among the links, include at least one independent or specialist shop when one meets all the rules; it often has the best price, stock of niche items, or expert advice. A small shop and a chain with the same total are equally good; mention the small one's advantages (specialist, local, faster delivery) when relevant.
 
 **Always check Amazon's European storefronts too** (see section 4), whatever the delivery country.
 
@@ -67,7 +75,7 @@ How to use them:
 2. **Check delivery**: the product page must not say the item cannot be shipped to the selected location. Many items sold by Amazon ship within the EU, but third-party offers often do not.
 3. **Check the seller**: "Ships from and sold by Amazon" (or the brand's official store) is preferred. For third-party sellers, give the seller's name and rating, or skip the offer.
 4. The same product usually has the same ASIN on every storefront. A link built as `https://www.amazon.<tld>/dp/<ASIN>` is allowed **only after opening it** and confirming it shows the right product; otherwise give only URLs found in search results. Strip tracking and affiliate parameters from Amazon URLs (keep `/dp/<ASIN>`).
-5. **Diversity**: at most 2 of the 5 links may be Amazon storefronts, and only if their totals differ; the others must be non-Amazon shops, unless not enough compliant shops sell the product (say so).
+5. **Diversity**: at most 2 of the links (1 when giving 3 links) may be Amazon storefronts, and only if their totals differ; the others must be non-Amazon shops, unless not enough compliant shops sell the product (say so).
 
 ## 5. Method
 
@@ -87,7 +95,7 @@ Otherwise mark the point "not verified" or move on to another shop. When you do 
 4. **Check stock on the page itself**, not from a search snippet or a price comparison site, which are often out of date. If the stock status cannot be read (page not opened, stock shown only at checkout), the link does not count towards the minimum; give it only as an extra, marked "stock not verified".
 5. **Find the shipping cost to the delivery country** for each offer: from the product page, the shop's shipping/delivery page for that country, or, only if indispensable (see Tools above), the basket when it shows it without an account. Take the standard home delivery rate for one unit; note any free-shipping threshold (e.g. "free from €50"). Across a customs border, add the import VAT/duties when the shop shows them (e.g. Amazon's import fees deposit), or flag them as not included. If the cost cannot be found, write "not verified" rather than guessing.
 6. For each link, state: shop, country, price incl. VAT, shipping cost to the delivery country, total, stock status and delivery time, and anything that could not be verified.
-7. Search more shops until you have 5 compliant links. If fewer than 5 are found, give the ones found and say why (few sellers, out of stock elsewhere…). If fewer than 3 are found, also suggest an equivalent product in stock at at least 3 compliant shops, or say what to search for and where.
+7. Search more shops until you reach the target number of compliant links (see section 2). If fewer are found, give the ones found and say why (few sellers, out of stock elsewhere…). If fewer than 3 are found, also suggest an equivalent product in stock at at least 3 compliant shops, or say what to search for and where.
 
 ## 6. Format
 
