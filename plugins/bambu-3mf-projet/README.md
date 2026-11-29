@@ -1,18 +1,18 @@
 # bambu-3mf-projet
 
-Compétence (skill) pour Claude : livrer une pièce à imprimer en 3D sous forme de **projet Bambu Studio (.3mf) déjà paramétré**, au lieu d'un simple STL.
+Skill for Claude: deliver a 3D-printable part as a **ready-to-print Bambu Studio project (.3mf)**, instead of a bare STL.
 
-Bambu Studio n'accepte les réglages d'un 3MF que s'il contient la configuration complète du projet (imprimante, filaments, profil, ~580 paramètres) au format de sa version. Sinon, il ne charge que la géométrie. La compétence part donc d'un vrai projet Bambu Studio (fourni, sans la pièce ni données personnelles) et n'y remplace que la pièce, l'emplacement AMS et les réglages voulus.
+Bambu Studio only accepts the settings of a 3MF if it contains the complete project configuration (printer, filaments, profile, ~580 parameters) in the format of its version. Otherwise it loads the geometry only. The skill therefore starts from a real Bambu Studio project (bundled, without the part or any personal data) and replaces only the part, the AMS slot and the requested settings.
 
-## Contenu
-- `skills/bambu-3mf-projet/SKILL.md` : la méthode suivie par Claude.
-- `skills/bambu-3mf-projet/modele_A1.3mf` : le projet modèle par défaut.
-- `skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py` : le script qui construit le projet (Python 3, sans dépendance). Il vérifie aussi que le maillage est fermé, que la pièce tient dans le volume d'impression, et vide les données personnelles d'un projet modèle fourni par l'utilisateur.
+## Contents
+- `skills/bambu-3mf-projet/SKILL.md`: the method Claude follows.
+- `skills/bambu-3mf-projet/modele_A1.3mf`: the default template project.
+- `skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py`: the script that builds the project (Python 3, no dependencies). It also checks that the mesh is closed and that the part fits the build volume, and clears personal data from a template project supplied by the user.
 
-## Projet modèle par défaut
-Bambu Studio 02.08.02.61 · Bambu Lab A1, buse 0.4 · plateau PEI texturé · 4 × Bambu PLA Basic @BBL A1 · profil 0.16mm Optimal @BBL A1 (6 parois, 6/6 couches pleines, remplissage 40 % gyroïde, lissage du dessus).
+## Default template project
+Bambu Studio 02.08.02.61 · Bambu Lab A1, 0.4 nozzle · textured PEI plate · 4 × Bambu PLA Basic @BBL A1 · 0.16mm Optimal @BBL A1 profile (6 walls, 6/6 solid layers, 40 % gyroid infill, top ironing).
 
-Pour une autre imprimante, une autre version de Bambu Studio ou d'autres filaments, joignez un projet .3mf enregistré par votre Bambu Studio : la compétence l'utilisera comme modèle.
+For another printer, another Bambu Studio version or other filaments, attach a .3mf project saved by your Bambu Studio: the skill will use it as the template.
 
 ## Installation
 **Claude Code**
@@ -20,20 +20,20 @@ Pour une autre imprimante, une autre version de Bambu Studio ou d'autres filamen
 /plugin marketplace add cowenberg/claude-skills
 /plugin install bambu-3mf-projet@claude-skills
 ```
-Mise à jour : `/plugin marketplace update claude-skills`.
+Update: `/plugin marketplace update claude-skills`.
 
-**claude.ai / application Claude** : compressez le dossier `plugins/bambu-3mf-projet/skills/bambu-3mf-projet` en .zip et ajoutez-le dans Paramètres → Capacités → Compétences.
+**claude.ai / Claude app**: zip the `plugins/bambu-3mf-projet/skills/bambu-3mf-projet` folder and add it under Settings → Capabilities → Skills.
 
-## Utilisation directe du script
-Depuis `plugins/bambu-3mf-projet/` :
+## Using the script directly
+From `plugins/bambu-3mf-projet/`:
 ```
-python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py piece.stl piece.3mf --name piece --extruder 1 --set wall_loops=4
-python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py --audit mon_projet.3mf
+python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py part.stl part.3mf --name part --extruder 1 --set wall_loops=4
+python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py --audit my_project.3mf
 ```
 
-## Limites
-- Une seule pièce par projet.
-- Non affilié à Bambu Lab. Vérifiez toujours le tranchage avant d'imprimer.
+## Limits
+- One part per project.
+- Not affiliated with Bambu Lab. Always check the slicing before printing.
 
-## Licence
-MIT, voir [LICENSE](../../LICENSE).
+## License
+MIT, see [LICENSE](../../LICENSE).

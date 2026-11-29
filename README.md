@@ -1,12 +1,12 @@
 # claude-skills
 
-Mes compétences (skills) pour Claude, publiées sous forme de marketplace de plugins Claude Code.
+My skills for Claude, published as a Claude Code plugin marketplace.
 
 ## Plugins
 | Plugin | Description |
 |---|---|
-| [bambu-3mf-projet](plugins/bambu-3mf-projet) | Livre une pièce à imprimer en 3D sous forme de projet Bambu Studio (.3mf) déjà paramétré pour une Bambu Lab A1, au lieu d'un simple STL. |
-| [liens-achat-europe](plugins/liens-achat-europe) | Quand Claude conseille un article, 5 liens vérifiés vers des boutiques européennes fiables (sites Amazon européens compris) qui livrent dans votre pays, avec un comparatif prix + frais de port. |
+| [bambu-3mf-projet](plugins/bambu-3mf-projet) | Delivers a 3D-printable part as a ready-to-print Bambu Studio project (.3mf), already configured for a Bambu Lab A1, instead of a bare STL. |
+| [liens-achat-europe](plugins/liens-achat-europe) | Whenever Claude recommends a product, gives 5 verified links to trustworthy European shops (Amazon's European storefronts included) that deliver to your country, with a comparison of price + shipping cost. |
 
 ## Installation (Claude Code)
 ```
@@ -14,9 +14,9 @@ Mes compétences (skills) pour Claude, publiées sous forme de marketplace de pl
 /plugin install bambu-3mf-projet@claude-skills
 /plugin install liens-achat-europe@claude-skills
 ```
-Mise à jour : `/plugin marketplace update claude-skills`.
+Update: `/plugin marketplace update claude-skills`.
 
-**claude.ai / application Claude** : compressez le dossier `plugins/<plugin>/skills/<skill>` en .zip et ajoutez-le dans Paramètres → Capacités → Compétences.
+**claude.ai / Claude app**: zip the `plugins/<plugin>/skills/<skill>` folder and add it under Settings → Capabilities → Skills.
 
-## Licence
-MIT, voir [LICENSE](LICENSE).
+## License
+MIT, see [LICENSE](LICENSE).

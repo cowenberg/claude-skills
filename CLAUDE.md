@@ -1,25 +1,26 @@
-# Dépôt « claude-skills »
+# Repository "claude-skills"
 
-Marketplace de plugins Claude Code regroupant mes compétences (skills). Chaque plugin a son propre `CLAUDE.md` avec ses règles : le lire avant de modifier ce plugin.
+Claude Code plugin marketplace that gathers my skills. Each plugin has its own `CLAUDE.md` with its rules: read it before changing that plugin.
 
 ## Structure
-- `.claude-plugin/marketplace.json` : le marketplace `claude-skills` ; liste chaque plugin avec `source: "./plugins/<nom>"`.
-- `plugins/<nom>/` : un plugin (`.claude-plugin/plugin.json`, `skills/<skill>/SKILL.md`, `README.md`, `CLAUDE.md`).
-- `README.md` : liste des plugins et installation.
-- `LICENSE` : licence MIT, valable pour tout le dépôt.
+- `.claude-plugin/marketplace.json`: the `claude-skills` marketplace; lists each plugin with `source: "./plugins/<name>"`.
+- `plugins/<name>/`: one plugin (`.claude-plugin/plugin.json`, `skills/<skill>/SKILL.md`, `README.md`, `CLAUDE.md`).
+- `README.md`: list of plugins and installation.
+- `LICENSE`: MIT license, for the whole repository.
 
-Plugins actuels : `bambu-3mf-projet`, `liens-achat-europe`.
+Current plugins: `bambu-3mf-projet`, `liens-achat-europe`.
 
-## Règles
-- Ne jamais committer de données personnelles (nom, e-mail, identifiants de compte, adresses IP, clés, numéros de série).
-- Commits avec l'identité GitHub `cowenberg` et son adresse noreply, jamais l'e-mail personnel.
+## Rules
+- All repository content is written in English: documentation, descriptions, manifests, skills, script messages and comments, commit messages. This applies even when the conversation with Claude is in another language.
+- Never commit personal data (name, email, account IDs, IP addresses, keys, serial numbers).
+- Commit with the GitHub identity `cowenberg` and its noreply address, never the personal email.
 
-## Ajouter un plugin
-1. Créer `plugins/<nom>/` avec `.claude-plugin/plugin.json` (name, version 1.0.0, description, author, repository, license) et `skills/<nom>/SKILL.md`.
-2. L'ajouter dans `plugins` de `.claude-plugin/marketplace.json` avec `"source": "./plugins/<nom>"`.
-3. L'ajouter au tableau du `README.md`.
+## Adding a plugin
+1. Create `plugins/<name>/` with `.claude-plugin/plugin.json` (name, version 1.0.0, description, author, repository, license) and `skills/<name>/SKILL.md`.
+2. Add it to `plugins` in `.claude-plugin/marketplace.json` with `"source": "./plugins/<name>"`.
+3. Add it to the table in `README.md`.
 
-## Publier une mise à jour
-1. Suivre la procédure du `CLAUDE.md` du plugin concerné (contenu, vérifications, `version` dans son `plugin.json`).
-2. `git add`, commit avec un message clair, puis `git push`.
-3. Les utilisateurs récupèrent la mise à jour avec `/plugin marketplace update claude-skills`.
+## Publishing an update
+1. Follow the procedure in the plugin's own `CLAUDE.md` (content, checks, `version` in its `plugin.json`).
+2. `git add`, commit with a clear message, then `git push`.
+3. Users get the update with `/plugin marketplace update claude-skills`.

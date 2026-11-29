@@ -1,7 +1,7 @@
 {
   "name": "bambu-3mf-projet",
-  "version": "1.1.1",
-  "description": "Livre des pièces à imprimer en 3D sous forme de projets Bambu Studio (.3mf) déjà paramétrés pour une Bambu Lab A1, à partir d'un projet modèle intégré.",
+  "version": "1.1.2",
+  "description": "Delivers 3D-printable parts as ready-to-print Bambu Studio projects (.3mf), already configured for a Bambu Lab A1, built from a bundled template project.",
   "author": { "name": "cowenberg" },
   "homepage": "https://github.com/cowenberg/claude-skills/tree/main/plugins/bambu-3mf-projet",
   "repository": "https://github.com/cowenberg/claude-skills",
