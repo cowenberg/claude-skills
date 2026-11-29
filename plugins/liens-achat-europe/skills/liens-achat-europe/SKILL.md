@@ -1,6 +1,6 @@
 ---
 name: liens-achat-europe
-description: "Whenever Claude recommends a product to buy (hardware, part, accessory, gift, tool…), give 5 verified links to the product's own page, in stock, at trustworthy European shops that deliver to the user's country, in a language the user reads, with a comparison table of price, shipping cost to that country and total. Use even when the user did not ask where to buy. / Quand Claude conseille un article à acheter : 5 liens vérifiés vers des boutiques européennes fiables qui livrent dans le pays de l'utilisateur, avec un comparatif prix + frais de port."
+description: "Whenever Claude recommends a product to buy (hardware, part, accessory, gift, tool…), give 5 verified links to the product's own page, in stock, at trustworthy European shops that deliver to the user's country, in a language the user reads, with a comparison table of price, shipping cost to that country and total. Use even when the user did not ask where to buy, whatever language the conversation is in."
 ---
 
 # European shopping links

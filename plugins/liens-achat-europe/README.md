@@ -30,15 +30,7 @@ Add a line to your instructions (claude.ai profile preferences, or `~/.claude/CL
 I live in Belgium; deliveries go there. I read French and English.
 ```
 
-Without it, Claude asks once or states the country it assumed.
-
----
-
-## Français
-
-Compétence Claude : quand Claude conseille un article à acheter, il donne **5 liens vérifiés** vers la page de l'article, en stock, dans des boutiques européennes fiables (sites Amazon européens compris), lisibles dans ta langue ou en anglais, qui livrent dans **ton** pays (déduit de la conversation ou de tes instructions, sinon demandé une fois). Il présente un **comparatif** trié par total : prix, frais de port vers ton pays, total, stock et délai. Il s'appuie sur la recherche web et la lecture des pages, et n'utilise le navigateur que si c'est indispensable. Les liens viennent toujours d'une vraie recherche, jamais inventés, avec ce qui n'a pas pu être vérifié.
-
-Installation : voir ci-dessus. Pour indiquer ton pays, ajoute par exemple à tes instructions : « J'habite en Belgique ; les livraisons se font là-bas. »
+Without it, Claude asks once or states the country it assumed. The instruction can be written in any language, and Claude answers in yours.
 
 ## License
 

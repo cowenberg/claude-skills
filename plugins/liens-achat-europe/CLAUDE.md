@@ -1,14 +1,15 @@
-# Plugin « liens-achat-europe »
+# Plugin "liens-achat-europe"
 
-Compétence générique : liens d'achat vérifiés vers des boutiques européennes fiables, y compris les sites Amazon européens, qui livrent dans le pays de l'utilisateur (pays déduit du contexte, sinon demandé).
+Generic skill: verified shopping links to trustworthy European shops, Amazon's European storefronts included, that deliver to the user's country (country taken from the context, otherwise asked).
 
 ## Structure
-- `.claude-plugin/plugin.json` : manifeste du plugin (listé dans le marketplace `claude-skills` à la racine du dépôt).
-- `skills/liens-achat-europe/SKILL.md` : la compétence (rédigée en anglais pour être utilisable par tous ; Claude répond dans la langue de l'utilisateur). La section 4 couvre les sites Amazon européens.
-- `skills/liens-achat-europe/references/retailers.md` : boutiques connues par pays et par domaine (point de départ, à confirmer par recherche).
-- `README.md` : présentation et installation (EN + FR).
+- `.claude-plugin/plugin.json`: plugin manifest (listed in the `claude-skills` marketplace at the repository root).
+- `skills/liens-achat-europe/SKILL.md`: the skill (written in English so anyone can use it; Claude answers in the user's language). Section 4 covers Amazon's European storefronts.
+- `skills/liens-achat-europe/references/retailers.md`: well-known shops per country and per field (a starting point, to be confirmed by search).
+- `README.md`: overview and installation.
 
-## Règles
-- Ne jamais committer de données personnelles (adresse, e-mail, numéros de commande…).
-- Garder la compétence générique : aucun pays ou utilisateur codé en dur.
-- À chaque changement de la compétence, augmenter `version` dans `plugin.json`, commit, `git push`. Les utilisateurs mettent à jour avec `/plugin marketplace update claude-skills`.
+## Rules
+- All content is in English (see the root `CLAUDE.md`).
+- Never commit personal data (address, email, order numbers…).
+- Keep the skill generic: no country or user hard-coded.
+- On every change to the skill, bump `version` in `plugin.json`, commit, `git push`. Users update with `/plugin marketplace update claude-skills`.
