@@ -18,17 +18,28 @@ Before searching, determine:
 
 For each recommended product, give **5 links** (never fewer than 3, see section 5) to **different shops** that meet all of these:
 1. **In Europe**: shop based in the EU/EEA, Switzerland or the United Kingdom. When the shop and the delivery country are on opposite sides of a customs border (EU ↔ UK, EU ↔ Switzerland, EU ↔ Norway), say so: import VAT, duties and handling fees may apply.
-2. **Trustworthy**: well-known retailer, the brand's official store or authorised distributor, or a recognised professional supplier. No Temu, AliExpress, Wish, Shein, or unknown shops without a legal notice / company details. On a marketplace (Amazon, Bol, Cdiscount, Allegro, eBay…), prefer offers "sold and shipped by" the platform or the brand, and flag third-party sellers.
+2. **Trustworthy**: a large chain, the brand's official store or authorised distributor, a recognised professional supplier, **or a small independent shop that passes the trust check below**. Size is not a criterion: a small specialist with clear company details is as acceptable as a chain. No Temu, AliExpress, Wish, Shein, or shops without a legal notice / company details. On a marketplace (Amazon, Bol, Cdiscount, Allegro, eBay…), prefer offers "sold and shipped by" the platform or the brand, and flag third-party sellers.
 3. **Readable**: the site exists in one of the user's readable languages (or offers such a version).
 4. **Delivers to the user's country**: check the shop's shipping page or checkout info; drop the shop if it does not.
 5. **Points to the product itself**: the link must open the product page of the recommended item (same brand, model, and variant such as size, colour, capacity or voltage), where it can be added to the basket. Never link to a home page, a category or brand page, a search results page, a price comparison page, or a similar product. If only such a page is found for a shop, do not count that shop; mention it as unverified at most.
 6. **In stock**: the product page must show the item as in stock / available to order for delivery (e.g. "In stock", "Op voorraad", "Auf Lager", "En stock", or a stated delivery date). Out of stock, "currently unavailable", discontinued, pre-order only, "notify me when available" or store pick-up only offers do not count. On Amazon, the variant and seller you link must be the one that is in stock. Give the delivery time when shown (e.g. "ships in 5–7 days").
 
+### Trust check for small and independent shops
+
+A shop you do not know is acceptable when you can confirm, from its site or search results:
+- **Company details**: legal notice / imprint / "about us" with company name, physical address in Europe, and a company or VAT number.
+- **Clear terms**: shipping and returns pages, the EU 14-day right of withdrawal (for EU shops), usual payment methods (cards, PayPal, Bancontact, iDEAL, Klarna…), a contact email or phone.
+- **Track record**, at least one of: reviews on an independent platform (Trustpilot, Trusted Shops, Google, Kiyoh, eKomi…) with a decent rating and volume; a national e-commerce trust label (see `references/retailers.md`); listed as an official dealer on the brand's site; recommended on established forums or comparison sites for the field.
+
+Red flags, any one of which excludes the shop: no company details, payment only by bank transfer or crypto, prices far below every other shop, a very recent domain, many reviews about non-delivery, or copied product pages. Mark a small shop "independent shop" in the table so the user knows.
+
 ## 3. Order of preference
 
-1. Shops in the delivery country, or the local version of a European chain.
+1. Shops in the delivery country, whatever their size: local independent shops and specialists as well as local versions of European chains.
 2. Shops in neighbouring countries that ship there (same customs zone first).
-3. European specialists for the field (electronics, fasteners, photo, 3D printing, bikes, music…) and the brand's official EU/UK store.
+3. European specialists for the field (electronics, fasteners, photo, 3D printing, bikes, music, model making, sewing…), often small businesses, and the brand's official EU/UK store.
+
+**Include small shops**: do not stop at the big chains. Among the 5 links, include at least one independent or specialist shop when one meets all the rules; it often has the best price, stock of niche items, or expert advice. A small shop and a chain with the same total are equally good; mention the small one's advantages (specialist, local, faster delivery) when relevant.
 
 **Always check Amazon's European storefronts too** (see section 4), whatever the delivery country.
 
@@ -70,6 +81,7 @@ Otherwise mark the point "not verified" or move on to another shop. When you do 
 "Open the page" below means fetching it, not a browser, unless the conditions above are met.
 
 1. Search for the exact product (model, reference, EAN) with web search, querying several shops separately, including at least two Amazon storefronts. Use a more thorough search mode when price and stock matter.
+   To find small shops too: search in the delivery country's language with buying words ("kopen", "acheter", "kaufen", "comprar", "acquistare"…) plus the model; check price comparison sites that list independent shops (Idealo, Geizhals, Tweakers Pricewatch, Kieskeurig, LesNumériques, PriceRunner…) and the brand's "where to buy" or dealer locator page; for niche items, search specialist shops for the field. Then link to the shop's own product page, never to the comparison page.
 2. Only give URLs actually found in search results or opened pages: **never invent or reconstruct a link**. When possible, open the page to confirm product, price, stock and delivery to the user's country.
 3. **Check that each URL is the right product page**: the page title or heading must name the recommended item (brand + model + variant), not a different model, a bundle or an accessory for it. A URL that redirects to a home page, a category, a search page or a "product not found" page is rejected. When a page could not be opened, say that the product match was not confirmed.
 4. **Check stock on the page itself**, not from a search snippet or a price comparison site, which are often out of date. If the stock status cannot be read (page not opened, stock shown only at checkout), the link does not count towards the minimum; give it only as an extra, marked "stock not verified".
@@ -84,10 +96,10 @@ For each product, a **comparison table sorted by total (cheapest first)**, with 
 | # | Shop (country) | Product | Price incl. VAT | Shipping to <country> | Total | Stock / delivery |
 |---|---|---|---|---|---|---|
 | 1 | Shop A (BE) | [exact product name as shown on the page](product page URL) | €49.99 | €4.95 | **€54.94** | In stock, 1–2 days |
-| 2 | Shop B (DE) | [exact product name](URL) | €47.90 | €7.90 | **€55.80** | In stock, 3–5 days |
+| 2 | Shop B (DE), independent shop | [exact product name](URL) | €47.90 | €7.90 | **€55.80** | In stock, 3–5 days |
 
 - Prices in the delivery country's currency; convert and say so when a shop prices in another currency.
 - When the shipping cost is not verified, write "not verified" and mark the total with "+ shipping"; sort such rows after the verified ones with the same price.
-- Under the table, one line per notable point: cheapest total, fastest delivery, free-shipping thresholds, third-party sellers, customs.
+- Under the table, one line per notable point: cheapest total, fastest delivery, free-shipping thresholds, third-party sellers, customs, and for each independent shop the trust evidence found (e.g. "Trustpilot 4.6/5, 2,000 reviews; BeCommerce label").
 
 End with one line on what was not verified and when prices were checked (e.g. "Prices, shipping and stock checked on 2026-11-29; shipping to Belgium not confirmed for shop X.").

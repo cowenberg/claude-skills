@@ -32,3 +32,22 @@ Not exhaustive and may be outdated. Always confirm with a real search that the s
 | Nordics | Amazon.se, Elgiganten / Elkjøp / Gigantti, Komplett, Proshop, Power, Clas Ohlson, Prisjakt / PriceRunner (price comparison) |
 
 Price comparison sites (Idealo, Tweakers Pricewatch, Geizhals, Kieskeurig, LesNumériques, Prisjakt, PriceRunner) help find shops; link to the shop itself, not the comparison page.
+
+## Small and independent shops
+
+This list only names large shops; small independent shops and specialists are just as valid when they pass the trust check in SKILL.md. Ways to find them: search in the local language with a buying word and the model, comparison sites (they list many small shops), the brand's dealer locator, and specialist forums for the field.
+
+National e-commerce trust labels that help confirm a small shop (check that the label links to the issuer's own register):
+
+| Country | Labels |
+|---|---|
+| Belgium | BeCommerce, SafeShop |
+| Netherlands | Thuiswinkel Waarborg, WebwinkelKeur |
+| Germany / Austria | Trusted Shops, EHI Geprüfter Online-Shop, Österreichisches E-Commerce-Gütezeichen (AT) |
+| France | Fevad member, Trusted Shops |
+| Spain | Confianza Online |
+| Italy | Sigillo Netcomm |
+| Sweden | Trygg e-handel |
+| Pan-European | Trusted Shops, Ecommerce Europe Trustmark |
+
+Independent review platforms: Trustpilot, Trusted Shops, Google reviews, Kiyoh, eKomi, Feefo. Look at volume and recent reviews, not just the score.

@@ -3,7 +3,7 @@
 Claude skill / Claude Code plugin: whenever Claude recommends a product to buy, it gives **5 verified links** to different shops that are:
 
 - based in Europe (EU/EEA, Switzerland, United Kingdom, with a customs warning across borders);
-- trustworthy (well-known retailers, official brand stores, authorised distributors; no Temu/AliExpress/Wish/Shein);
+- trustworthy, whatever their size: large chains, official brand stores and authorised distributors, but also small independent shops and specialists that pass a trust check (company details, clear terms, independent reviews or a national trust label); no Temu/AliExpress/Wish/Shein;
 - readable in your language or in English;
 - delivering to **your** country (detected from the conversation or your instructions, asked once otherwise).
 
