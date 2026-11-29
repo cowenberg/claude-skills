@@ -1,6 +1,6 @@
 {
   "name": "liens-achat-europe",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Whenever Claude recommends a product, it gives 5 verified links to trustworthy European shops, Amazon's European storefronts included, that deliver to the user's country, with a comparison of price, shipping cost and total.",
   "author": { "name": "cowenberg" },
   "homepage": "https://github.com/cowenberg/claude-skills/tree/main/plugins/liens-achat-europe",

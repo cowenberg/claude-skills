@@ -60,11 +60,20 @@ How to use them:
 
 ## 5. Method
 
+**Tools: search and fetch first, browser only if indispensable.** Get the information with web search and by fetching pages (a web fetch / URL reading tool). Avoid browser tools (a browser extension, a built-in browser pane, computer use): they are slow and act in a real browser session. Use a browser only when **all** of these hold:
+- the information is required by the rules above (product match, stock, delivery or shipping cost);
+- search results and fetched pages do not give it (page needs JavaScript, blocks fetching, or shows the price only in the basket), and no other compliant shop gives it without a browser;
+- without it, fewer than 3 compliant links would remain.
+
+Otherwise mark the point "not verified" or move on to another shop. When you do use a browser: read only, never sign in, create an account, accept anything beyond declining cookies, or go past the basket; and say in the answer which shops were checked with the browser.
+
+"Open the page" below means fetching it, not a browser, unless the conditions above are met.
+
 1. Search for the exact product (model, reference, EAN) with web search, querying several shops separately, including at least two Amazon storefronts. Use a more thorough search mode when price and stock matter.
 2. Only give URLs actually found in search results or opened pages: **never invent or reconstruct a link**. When possible, open the page to confirm product, price, stock and delivery to the user's country.
 3. **Check that each URL is the right product page**: the page title or heading must name the recommended item (brand + model + variant), not a different model, a bundle or an accessory for it. A URL that redirects to a home page, a category, a search page or a "product not found" page is rejected. When a page could not be opened, say that the product match was not confirmed.
 4. **Check stock on the page itself**, not from a search snippet or a price comparison site, which are often out of date. If the stock status cannot be read (page not opened, stock shown only at checkout), the link does not count towards the minimum; give it only as an extra, marked "stock not verified".
-5. **Find the shipping cost to the delivery country** for each offer: from the product page, the shop's shipping/delivery page for that country, or the basket when it shows it without an account. Take the standard home delivery rate for one unit; note any free-shipping threshold (e.g. "free from €50"). Across a customs border, add the import VAT/duties when the shop shows them (e.g. Amazon's import fees deposit), or flag them as not included. If the cost cannot be found, write "not verified" rather than guessing.
+5. **Find the shipping cost to the delivery country** for each offer: from the product page, the shop's shipping/delivery page for that country, or, only if indispensable (see Tools above), the basket when it shows it without an account. Take the standard home delivery rate for one unit; note any free-shipping threshold (e.g. "free from €50"). Across a customs border, add the import VAT/duties when the shop shows them (e.g. Amazon's import fees deposit), or flag them as not included. If the cost cannot be found, write "not verified" rather than guessing.
 6. For each link, state: shop, country, price incl. VAT, shipping cost to the delivery country, total, stock status and delivery time, and anything that could not be verified.
 7. Search more shops until you have 5 compliant links. If fewer than 5 are found, give the ones found and say why (few sellers, out of stock elsewhere…). If fewer than 3 are found, also suggest an equivalent product in stock at at least 3 compliant shops, or say what to search for and where.
 
