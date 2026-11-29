@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Construit un projet Bambu Studio (.3mf) a partir d'un projet modele et d'un STL.
+"""Build a Bambu Studio project (.3mf) from a template project and an STL.
 
-Usage :
-  python bambu_3mf_from_template.py PIECE.stl SORTIE.3mf --name NOM [--extruder 3] [--set cle=valeur ...]
-  python bambu_3mf_from_template.py --audit MODELE.3mf   (cherche les donnees personnelles, n'ecrit rien)
+Usage:
+  python bambu_3mf_from_template.py PART.stl OUTPUT.3mf --name NAME [--extruder 3] [--set key=value ...]
+  python bambu_3mf_from_template.py --audit TEMPLATE.3mf   (looks for personal data, writes nothing)
 
-Sans --template, le projet modele utilise est ../modele_A1.3mf (a cote de SKILL.md).
-Python 3 seul, sans dependance.
+Without --template, the template project is ../modele_A1.3mf (next to SKILL.md).
+Python 3 only, no dependencies.
 """
 import argparse, json, os, re, struct, sys, uuid, zipfile
 from xml.sax.saxutils import escape
 
 DEFAULT_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "modele_A1.3mf")
 
-# Champs pouvant contenir des donnees personnelles.
+# Fields that may contain personal data.
 MODEL_META = ["Designer", "DesignerUserId", "DesignerCover", "CreationDate", "ModificationDate"]
 SETTINGS_KEYS = ["print_host", "print_host_webui", "printhost_apikey", "printhost_user",
                  "printhost_password", "printhost_cafile", "printhost_port"]
@@ -31,10 +31,10 @@ def read_stl(path):
         pts = [tuple(map(float, l.split()[1:4])) for l in data.decode("utf-8", "replace").splitlines()
                if l.strip().startswith("vertex")]
         if len(pts) % 3:
-            raise SystemExit(f"STL ASCII illisible : {path}")
+            raise SystemExit(f"unreadable ASCII STL: {path}")
         tris = [tuple(pts[i:i + 3]) for i in range(0, len(pts), 3)]
     if not tris:
-        raise SystemExit(f"STL vide : {path}")
+        raise SystemExit(f"empty STL: {path}")
     index, verts, faces = {}, [], []
     for tri in tris:
         ids = []
@@ -50,7 +50,7 @@ def read_stl(path):
 
 
 def mesh_defects(faces):
-    """Aretes non appariees (trous) et aretes partagees par plus de 2 faces."""
+    """Unpaired edges (holes) and edges shared by more than 2 faces."""
     count = {}
     for a, b, c in faces:
         for e in ((a, b), (b, c), (c, a)):
@@ -62,7 +62,7 @@ def mesh_defects(faces):
 
 
 def sub_meta(text, name, value):
-    """Remplace <metadata name="name">...</metadata> ; renvoie (texte, ancienne valeur)."""
+    """Replace <metadata name="name">...</metadata>; return (text, old value)."""
     pat = re.compile(r'(<metadata name="%s">)([^<]*)(</metadata>)' % re.escape(name))
     m = pat.search(text)
     if not m:
@@ -71,7 +71,7 @@ def sub_meta(text, name, value):
 
 
 def audit(files):
-    """Liste des donnees personnelles trouvees (champ, valeur)."""
+    """List of personal data found (field, value)."""
     found = []
     model = files.get("3D/3dmodel.model", b"").decode("utf-8", "replace")
     for name in MODEL_META:
@@ -86,12 +86,12 @@ def audit(files):
         if n.endswith((".config", ".model", ".xml", ".json")):
             t = data.decode("utf-8", "replace")
             for m in re.findall(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', t):
-                if not re.fullmatch(r'0?\d\.\d\d\.\d\d\.\d\d', m):  # numeros de version Bambu Studio
-                    found.append((n, "adresse IP ? " + m))
+                if not re.fullmatch(r'0?\d\.\d\d\.\d\d\.\d\d', m):  # Bambu Studio version numbers
+                    found.append((n, "IP address? " + m))
             for m in re.findall(r'[\w.+-]+@[\w-]+\.[\w.]+', t):
-                found.append((n, "e-mail ? " + m))
+                found.append((n, "email? " + m))
             for m in re.findall(r'"(?:dev_id|serial|sn|access_code)"\s*[:=]\s*"([^"]+)"', t, re.I):
-                found.append((n, "identifiant d'imprimante ? " + m))
+                found.append((n, "printer identifier? " + m))
     return found
 
 
@@ -103,24 +103,24 @@ def bed_geometry(ps):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Projet Bambu Studio (.3mf) a partir d'un modele et d'un STL.")
+    ap = argparse.ArgumentParser(description="Bambu Studio project (.3mf) from a template and an STL.")
     ap.add_argument("stl", nargs="?")
     ap.add_argument("out", nargs="?")
-    ap.add_argument("--template", default=DEFAULT_TEMPLATE, help="projet modele .3mf (defaut : modele_A1.3mf)")
-    ap.add_argument("--audit", metavar="MODELE.3mf", help="cherche les donnees personnelles dans un .3mf et s'arrete")
+    ap.add_argument("--template", default=DEFAULT_TEMPLATE, help="template .3mf project (default: modele_A1.3mf)")
+    ap.add_argument("--audit", metavar="TEMPLATE.3mf", help="look for personal data in a .3mf and stop")
     ap.add_argument("--name")
-    ap.add_argument("--extruder", type=int, help="emplacement AMS (1 a N)")
-    ap.add_argument("--set", action="append", default=[], metavar="cle=valeur")
+    ap.add_argument("--extruder", type=int, help="AMS slot (1 to N)")
+    ap.add_argument("--set", action="append", default=[], metavar="key=value")
     a = ap.parse_args()
 
     if a.audit:
         found = audit({n: zipfile.ZipFile(a.audit).read(n) for n in zipfile.ZipFile(a.audit).namelist()})
         for k, v in found:
-            print(f"DONNEE PERSONNELLE ? {k} = {v}")
-        print("aucune donnee personnelle trouvee" if not found else f"{len(found)} element(s) a verifier")
+            print(f"PERSONAL DATA? {k} = {v}")
+        print("no personal data found" if not found else f"{len(found)} item(s) to check")
         sys.exit(1 if found else 0)
     if not (a.stl and a.out and a.name):
-        ap.error("PIECE.stl, SORTIE.3mf et --name sont requis (ou --audit MODELE.3mf)")
+        ap.error("PART.stl, OUTPUT.3mf and --name are required (or --audit TEMPLATE.3mf)")
 
     zin = zipfile.ZipFile(a.template)
     files = {n: zin.read(n) for n in zin.namelist()}
@@ -132,19 +132,19 @@ def main():
     hi = [max(v[i] for v in verts) for i in range(3)]
     size = [hi[i] - lo[i] for i in range(3)]
     if size[0] > bw or size[1] > bd or size[2] > bh:
-        raise SystemExit(f"piece trop grande : {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm "
-                         f"pour un volume de {bw:g} x {bd:g} x {bh:g} mm")
+        raise SystemExit(f"part too large: {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm "
+                         f"for a build volume of {bw:g} x {bd:g} x {bh:g} mm")
     c = [(lo[i] + hi[i]) / 2 for i in range(3)]
     tz = f"{size[2] / 2:.6g}"
     open_edges, nonmanifold = mesh_defects(faces)
 
     n_filaments = len(ps.get("filament_settings_id", [])) or 1
     if a.extruder is not None and not 1 <= a.extruder <= n_filaments:
-        raise SystemExit(f"--extruder doit etre entre 1 et {n_filaments}")
+        raise SystemExit(f"--extruder must be between 1 and {n_filaments}")
 
     name_text, name_attr = escape(a.name), escape(a.name, {'"': "&quot;"})
 
-    # Piece
+    # Part
     obj = files["3D/Objects/object_1.model"].decode()
     head = obj[:obj.index("<vertices>")]
     new_uuid = f"00010000-{uuid.uuid4().hex[8:12]}-4c03-9d28-{uuid.uuid4().hex[:12]}"
@@ -154,7 +154,7 @@ def main():
     files["3D/Objects/object_1.model"] = (head + f"<vertices>\n{vx}\n    </vertices>\n    <triangles>\n{tx}\n"
                                           "    </triangles>\n   </mesh>\n  </object>\n </resources>\n <build/>\n</model>\n").encode()
 
-    # Modele : titre, placement, donnees personnelles
+    # Model: title, placement, personal data
     cleared = []
     model = files["3D/3dmodel.model"].decode()
     model, _ = sub_meta(model, "Title", name_text)
@@ -166,7 +166,7 @@ def main():
     model = re.sub(r'(<item objectid="\d+"[^>]*transform=")[^"]+(")', lambda m: m.group(1) + place + m.group(2), model)
     files["3D/3dmodel.model"] = model.encode()
 
-    # Reglages de l'objet
+    # Object settings
     ms = files["Metadata/model_settings.config"].decode()
     ms = re.sub(r'(<metadata key="name" value=")[^"]*(")', lambda m: m.group(1) + name_attr + m.group(2), ms)
     ms = re.sub(r'face_count="\d+"', f'face_count="{len(faces)}"', ms)
@@ -180,14 +180,14 @@ def main():
                     lambda m: m.group(1) + str(a.extruder) + m.group(2), ms)
     files["Metadata/model_settings.config"] = ms.encode()
 
-    # Reglages du projet
+    # Project settings
     changed = []
     for kv in a.set:
         if "=" not in kv:
-            raise SystemExit(f"--set attend cle=valeur : {kv}")
+            raise SystemExit(f"--set expects key=value: {kv}")
         k, val = kv.split("=", 1)
         if k not in ps:
-            raise SystemExit(f"parametre inconnu dans le modele : {k}")
+            raise SystemExit(f"unknown parameter in the template: {k}")
         ps[k] = [val] * len(ps[k]) if isinstance(ps[k], list) else val
         changed.append(k)
     if changed and "different_settings_to_system" in ps:
@@ -200,7 +200,7 @@ def main():
             cleared.append(k)
     files["Metadata/project_settings.config"] = json.dumps(ps, indent=4, ensure_ascii=False).encode()
 
-    # Miniatures et tranchage obsoletes
+    # Outdated thumbnails and slicing data
     for n in list(files):
         if n.startswith("Metadata/") and (n.endswith((".png", ".gcode")) or re.match(r"Metadata/plate_\d+\.json", n)):
             del files[n]
@@ -213,16 +213,16 @@ def main():
             if n in files:
                 z.writestr(n, files[n])
 
-    print(f"{a.out} : {len(verts)} sommets, {len(faces)} triangles, "
-          f"{size[0]:.2f} x {size[1]:.2f} x {size[2]:.2f} mm, emplacement AMS : {a.extruder or 'celui du modele'}, "
-          f"reglages modifies : {', '.join(changed) or 'aucun'}")
+    print(f"{a.out}: {len(verts)} vertices, {len(faces)} triangles, "
+          f"{size[0]:.2f} x {size[1]:.2f} x {size[2]:.2f} mm, AMS slot: {a.extruder or 'from the template'}, "
+          f"changed settings: {', '.join(changed) or 'none'}")
     if cleared:
-        print(f"donnees personnelles videes : {', '.join(cleared)}")
+        print(f"personal data cleared: {', '.join(cleared)}")
     if open_edges or nonmanifold:
-        print(f"ATTENTION maillage non ferme : {open_edges} arete(s) ouverte(s), {nonmanifold} arete(s) non-manifold. "
-              "Corriger la piece avant de livrer.")
+        print(f"WARNING: mesh is not closed: {open_edges} open edge(s), {nonmanifold} non-manifold edge(s). "
+              "Fix the part before delivering.")
     else:
-        print("maillage ferme")
+        print("mesh is closed")
 
 
 if __name__ == "__main__":
