@@ -17,9 +17,11 @@ Current plugins, all work in progress: `bambu-3mf-projet`, `purchase-links-eu`, 
 
 ## Working on the repository (branches and worktrees)
 Several Claude sessions work on this repository at the same time, one per plugin. To keep them apart:
+- At the start of the session, bring the local copy up to date with `main`: `git fetch --prune`, then fast-forward the main checkout (`git pull --ff-only`). Untracked files left by other sessions do not block it; if the fast-forward is refused, tell the user instead of forcing it. Create new worktrees from `origin/main`; in a worktree that already exists, rebase its branch on `origin/main`.
 - Work on a branch named `<plugin>/<topic>` (e.g. `bambu-3mf-projet/multi-parts`), or `repo/<topic>` for repository-wide changes. Never create a branch named just `<plugin>`: git would then refuse every `<plugin>/<topic>` branch.
+- One plugin per branch: a branch (and its worktree) changes only the files of one plugin, under `plugins/<plugin>/`, plus, when needed, that plugin's own entry in `.claude-plugin/marketplace.json` and its row in the root `README.md`. Repository-wide files (root `CLAUDE.md`, the rest of `README.md`, `LICENSE`…) go on a separate `repo/<topic>` branch that touches no plugin.
 - Prefer a git worktree per branch, next to the main checkout: `git worktree add -b <plugin>/<topic> ../claude-skills-<topic> origin/main`.
-- Never commit directly on `main`. Push the branch; merge it into `main` only when the user asks.
+- Never commit directly on `main`. Push the branch, then merge it into `main` directly when there is no conflict: rebase the branch on the latest `origin/main`, run the plugin's tests if it has any, and fast-forward `main` to it. If the rebase has conflicts, stop and ask the user.
 - Stage only your own files (never `git add -A`); never commit, stash or reset another session's changes, in the main checkout or elsewhere.
 - At the end of the work session, leave everything clean: everything pushed or merged, `git worktree remove ../claude-skills-<topic>`, `git worktree prune`, the branch deleted once merged (locally and on GitHub), and no leftover `__pycache__`, scratch files, zips or temporary folders. Check with `git worktree list` and `git branch -a`. If something cannot be cleaned (work not merged yet), tell the user.
 
