@@ -17,7 +17,7 @@ Bambu Studio only accepts the settings of a 3MF if it contains the complete proj
 - `skills/bambu-3mf-projet/SKILL.md`: the method Claude follows.
 - `skills/bambu-3mf-projet/modele_A1.3mf`: the default template project.
 - `skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py`: the script (Python 3, no dependencies).
-- `tests/test_bambu_3mf.py`: tests, run by GitHub Actions on Linux, Windows and macOS.
+- `tests/test_bambu_3mf.py`: tests (run locally; no CI yet).
 
 ## Default template project
 Bambu Studio 02.08.02.61 · Bambu Lab A1, 0.4 nozzle · textured PEI plate · 4 × Bambu PLA Basic @BBL A1 · 0.16mm Optimal @BBL A1 profile (6 walls, 6/6 solid layers, 40 % gyroid infill, top ironing).
