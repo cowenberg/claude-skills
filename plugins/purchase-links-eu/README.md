@@ -1,4 +1,4 @@
-# liens-achat-europe
+# purchase-links-eu
 
 > **Work in progress.** The rules and the output format may still change. Links, prices, stock and shipping costs are checked when the answer is written; always confirm them on the shop's site before buying.
 
@@ -15,18 +15,20 @@ Links always point to the product page of the recommended item (never a home, ca
 
 Claude gathers the information with web search and page fetching. It uses a browser only for major shops that block automated reading (such as Amazon) or when fewer than 3 offers could otherwise be verified, read only: it never adds to the basket or signs in, and never repeats the address or account details a signed-in browser may show.
 
-Reference files: [`amazon.md`](skills/liens-achat-europe/references/amazon.md), [`trust-check.md`](skills/liens-achat-europe/references/trust-check.md) and [`retailers.md`](skills/liens-achat-europe/references/retailers.md) (shops per country, shops that block automated reading, national trust labels).
+Reference files: [`amazon.md`](skills/purchase-links-eu/references/amazon.md), [`trust-check.md`](skills/purchase-links-eu/references/trust-check.md) and [`retailers.md`](skills/purchase-links-eu/references/retailers.md) (shops per country, shops that block automated reading, national trust labels).
 
 ## Install
+
+> **Renamed**: this plugin was called `liens-achat-europe` before version 5.0.0. If you installed it under that name, uninstall it (`/plugin uninstall liens-achat-europe@claude-skills`), refresh the marketplace, then install `purchase-links-eu`. Instructions that used the old name (e.g. `liens-achat-europe: bundle mode on`) must use the new one.
 
 **Claude Code**
 
 ```
 /plugin marketplace add cowenberg/claude-skills
-/plugin install liens-achat-europe@claude-skills
+/plugin install purchase-links-eu@claude-skills
 ```
 
-**claude.ai / Claude desktop**: zip the [`skills/liens-achat-europe`](skills/liens-achat-europe) folder and upload it under *Settings → Capabilities → Skills*.
+**claude.ai / Claude desktop**: zip the [`skills/purchase-links-eu`](skills/purchase-links-eu) folder and upload it under *Settings → Capabilities → Skills*.
 
 ## Tell Claude where you live (optional)
 
@@ -46,9 +48,9 @@ Set them in the conversation or in your instructions:
 |---|---|---|
 | Delivery country | from context, otherwise asked | `I live in Belgium` |
 | Number of links | 5 | `always give me 10 offers` |
-| Bundle mode | off | `liens-achat-europe: bundle mode on` |
-| Refurbished / used | off | `liens-achat-europe: refurbished on` |
-| Skill on/off | on | `no links` for one answer, or `liens-achat-europe: off` |
+| Bundle mode | off | `purchase-links-eu: bundle mode on` |
+| Refurbished / used | off | `purchase-links-eu: refurbished on` |
+| Skill on/off | on | `no links` for one answer, or `purchase-links-eu: off` |
 
 **Bundle mode** groups several recommended products by shop to save shipping and reach free-shipping thresholds, and shows the cheapest combination.
 

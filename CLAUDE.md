@@ -8,7 +8,7 @@ Claude Code plugin marketplace that gathers my skills. Each plugin has its own `
 - `README.md`: list of plugins and installation.
 - `LICENSE`: MIT license, for the whole repository.
 
-Current plugins, all work in progress: `bambu-3mf-projet`, `liens-achat-europe`, `dev-orchestration`.
+Current plugins, all work in progress: `bambu-3mf-projet`, `purchase-links-eu`, `dev-orchestration`.
 
 ## Rules
 - All repository content is written in English: documentation, descriptions, manifests, skills, script messages and comments, commit messages. This applies even when the conversation with Claude is in another language.

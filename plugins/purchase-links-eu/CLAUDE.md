@@ -1,13 +1,13 @@
-# Plugin "liens-achat-europe"
+# Plugin "purchase-links-eu"
 
 Generic skill: verified shopping links to trustworthy European shops, Amazon's European storefronts included, that deliver to the user's country (country taken from the context, otherwise asked).
 
 ## Structure
 - `.claude-plugin/plugin.json`: plugin manifest (listed in the `claude-skills` marketplace at the repository root).
-- `skills/liens-achat-europe/SKILL.md`: the skill (written in English so anyone can use it; Claude answers in the user's language). Kept short: details live in `references/`.
-- `skills/liens-achat-europe/references/amazon.md`: Amazon's European storefronts and how to check them.
-- `skills/liens-achat-europe/references/trust-check.md`: trust check for small and unknown shops.
-- `skills/liens-achat-europe/references/retailers.md`: shops per country and per field, shops that block automated reading (from real tests, dated), how to find small independent shops, and national trust labels (checked online, dated).
+- `skills/purchase-links-eu/SKILL.md`: the skill (written in English so anyone can use it; Claude answers in the user's language). Kept short: details live in `references/`.
+- `skills/purchase-links-eu/references/amazon.md`: Amazon's European storefronts and how to check them.
+- `skills/purchase-links-eu/references/trust-check.md`: trust check for small and unknown shops.
+- `skills/purchase-links-eu/references/retailers.md`: shops per country and per field, shops that block automated reading (from real tests, dated), how to find small independent shops, and national trust labels (checked online, dated).
 - `README.md`: overview and installation.
 
 ## Rules

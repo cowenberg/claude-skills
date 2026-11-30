@@ -1,9 +1,9 @@
 {
-  "name": "liens-achat-europe",
-  "version": "4.1.0",
+  "name": "purchase-links-eu",
+  "version": "5.0.0",
   "description": "[Work in progress] Whenever Claude recommends a product, it gives verified links (5 by default) to trustworthy European shops, Amazon's European storefronts included, that deliver to the user's country, with a comparison of price, shipping cost and total.",
   "author": { "name": "cowenberg" },
-  "homepage": "https://github.com/cowenberg/claude-skills/tree/main/plugins/liens-achat-europe",
+  "homepage": "https://github.com/cowenberg/claude-skills/tree/main/plugins/purchase-links-eu",
   "repository": "https://github.com/cowenberg/claude-skills",
   "license": "MIT",
   "keywords": ["shopping", "europe", "amazon", "links", "retail", "work-in-progress", "skill"]

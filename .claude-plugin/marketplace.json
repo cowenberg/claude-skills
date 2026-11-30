@@ -8,8 +8,8 @@
       "description": "[Work in progress] Ready-to-print Bambu Studio projects (.3mf) for the Bambu Lab A1."
     },
     {
-      "name": "liens-achat-europe",
-      "source": "./plugins/liens-achat-europe",
+      "name": "purchase-links-eu",
+      "source": "./plugins/purchase-links-eu",
       "description": "[Work in progress] Verified shopping links to trustworthy European shops (Amazon's European storefronts included) that deliver to the user's country."
     },
     {

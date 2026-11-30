@@ -1,5 +1,5 @@
 ---
-name: liens-achat-europe
+name: purchase-links-eu
 description: "Whenever Claude recommends a product to buy (hardware, part, accessory, gift, tool…), give verified links (5 by default) to the product's own page, in stock, at trustworthy European shops that deliver to the user's country, in a language the user reads, with a comparison table of price, shipping cost to that country and total. Use even when the user did not ask where to buy, whatever language the conversation is in."
 ---
 
@@ -10,7 +10,7 @@ description: "Whenever Claude recommends a product to buy (hardware, part, acces
 Apply this every time you recommend a product to buy, even if the user did not explicitly ask where to buy it. Write your answer in the user's language.
 
 **When not to apply it**: skip the shop search, and just answer, when:
-- the user turns it off for the answer or the conversation ("no links", "just your opinion", "pas de liens", "sans liens"…) or in their instructions ("liens-achat-europe: off");
+- the user turns it off for the answer or the conversation ("no links", "just your opinion", "pas de liens", "sans liens"…) or in their instructions ("purchase-links-eu: off");
 - the product is only mentioned, with no buying intent (explaining how something works, comparing technologies, talking about something the user already owns).
 
 In the second case, you may end with one line offering to find shops ("Want me to find where to buy it?"). If unsure whether the user wants to buy, ask that one line instead of running the full search.
@@ -28,9 +28,9 @@ The user can set these in the conversation or in their instructions (e.g. a CLAU
 |---|---|---|
 | Delivery country | Taken from the context, otherwise asked (section 2) | "I live in Belgium" |
 | Number of links | 5 (section 4) | "always give me 10 offers" |
-| Bundle mode | **Off** | "bundle my order", "group the shipping", "liens-achat-europe: bundle mode on" |
-| Refurbished / used | **Off** | "include refurbished", "second-hand is fine", "liens-achat-europe: refurbished on" |
-| Skill on/off | On | "no links", "liens-achat-europe: off" (see above) |
+| Bundle mode | **Off** | "bundle my order", "group the shipping", "purchase-links-eu: bundle mode on" |
+| Refurbished / used | **Off** | "include refurbished", "second-hand is fine", "purchase-links-eu: refurbished on" |
+| Skill on/off | On | "no links", "purchase-links-eu: off" (see above) |
 
 **Refurbished / used** (only when turned on): after the new-item table, add a short second table, same columns plus **Condition** and **Warranty**, with up to 3 refurbished or used offers for the same reference from trustworthy sellers: the brand's official refurbished store, Amazon's own used/renewed offers sold by Amazon (e.g. "Amazon Resale", "Renewed"), retailer second-chance offers (e.g. Coolblue "Second Chance"), or refurbishment marketplaces with a seller warranty (e.g. Back Market, Refurbed). Give the condition grade and the warranty length as shown on the page (in the EU, refurbished items sold by a business usually carry at least a 1-year legal guarantee; say what the page states). The same rules apply: product page, in stock, delivers to the user's country, trust check for unknown sellers. Do not mix these offers into the new-item table. When the option is off, do not search for them; if you happen to see a refurbished offer much cheaper than the cheapest new one (about 25 % or more), mention it in one line under the table.
 
