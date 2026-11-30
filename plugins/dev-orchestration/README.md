@@ -1,6 +1,6 @@
 # dev-orchestration
 
-> **Work in progress (0.x). Windows only for now:** tested on Windows with Claude Code 2.1.332; the unit tests also run on Linux and macOS in CI, but **the plugin has not been used in Claude Code on Linux or macOS**. The hooks are unit-tested and verified end to end in real Claude Code (subagents in worktrees, write blocking, post-shell checks, stop gate, project boundary), but the organization has not yet been used on a real project. Expect changes before 1.0.
+> **Work in progress (0.x). Windows only for now:** tested on Windows with Claude Code 2.1.332; **not tested on Linux or macOS** (a CI workflow running the unit tests on the three systems is prepared but not active yet). The hooks are unit-tested and verified end to end in real Claude Code (subagents in worktrees, write blocking, post-shell checks, stop gate, project boundary), but the organization has not yet been used on a real project. Expect changes before 1.0.
 
 Claude Code plugin: organizes any software project, on any stack, as a **team of specialized subagents coordinated by the main session** (the orchestrator), with common quality rules enforced by hooks and CI.
 
