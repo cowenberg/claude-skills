@@ -9,99 +9,84 @@ description: "Whenever Claude recommends a product to buy (hardware, part, acces
 
 Apply this every time you recommend a product to buy, even if the user did not explicitly ask where to buy it. Write your answer in the user's language.
 
-## 1. Work out the delivery context
+Reference files, read when needed:
+- `references/amazon.md`: Amazon's European storefronts and how to check them.
+- `references/trust-check.md`: how to accept or reject a small or unknown shop.
+- `references/retailers.md`: shops per country and field, which shops block automated reading, trust labels.
+
+## 1. Options the user can set
+
+The user can set these in the conversation or in their instructions (e.g. a CLAUDE.md line). Without a setting, use the default.
+
+| Option | Default | Example of how the user sets it |
+|---|---|---|
+| Delivery country | Taken from the context, otherwise asked (section 2) | "I live in Belgium" |
+| Number of links | 5 (section 4) | "always give me 10 offers" |
+| Bundle mode | **Off** | "bundle my order", "group the shipping", "liens-achat-europe: bundle mode on" |
+
+**Bundle mode** (only when turned on): when you recommend several products in one answer, after the tables, look for shops that sell several of them and compare the cheapest single order(s) against buying each item at its cheapest shop, counting one shipping cost per shop and free-shipping thresholds. Give the best combination as a short summary: "Shop A for items 1 and 2 (€84.50 incl. free shipping) + Shop B for item 3 (€19.90 + €4.95) = €109.35, vs €116.20 bought separately." With a single product, mention only a free-shipping threshold that is within about 20 % of the item price. When bundle mode is off, do not do this; at most mention once that it exists if shipping is a large part of the total.
+
+## 2. Work out the delivery context
 
 Before searching, determine:
-- **Delivery country**: from the conversation, the user's stated location, memory or project instructions (e.g. a CLAUDE.md line such as "I live in Belgium"). If it is unknown, ask once in a short question, or, if you must answer straight away, state the assumption you made (e.g. "assuming delivery in France").
+- **Delivery country**: from the conversation, the user's stated location, memory or project instructions. If it is unknown, ask once in a short question, or, if you must answer straight away, state the assumption you made (e.g. "assuming delivery in France").
 - **Readable languages**: the user's language plus English, unless the user says otherwise.
 - **Currency**: the delivery country's currency (EUR, CHF, GBP, SEK, PLN…).
 
-## 2. Rules for every link
+## 3. Identify the exact product first
 
-For each recommended product, give links to **different shops**, as many as the target below, that meet all of the rules that follow.
+Before looking for shops, pin down what to buy:
+- The **exact current reference**: brand, model, variant (colour, size, capacity, connection type, edition such as "Bluetooth Edition" vs "Bolt", "for Mac", "Business") and, when available, the manufacturer part number or EAN. Search results often mix variants and older versions; use the reference to tell them apart.
+- **Discontinued?** Check the brand's site or a large retailer. If the product is discontinued or replaced (e.g. "Discontinued, see the new version"), say so and search for the successor or an equivalent instead, unless the user wants that exact item (then look for remaining stock and say it is old stock).
+- State the reference you searched for in the answer, so the user can check it is the one they want.
+
+## 4. Rules for every link
 
 **How many links**:
-- **5 by default** (never fewer than 3, see section 5).
+- **5 by default** (never fewer than 3, see section 6).
 - **Up to 8** when it is worth it: many sellers, large price differences between them, or an expensive item where the extra offers can save real money. Stop adding rows once they are no cheaper or faster than the ones already listed.
 - **3 per product** when you recommend more than 2 products in the same answer, to keep it short.
-- **The user's choice wins**: if the user asks for a number of offers, in the conversation or in their instructions (e.g. "always give me 10 offers"), use it.
+- **The user's choice wins** (section 1).
 
-Rules for each link:
-1. **In Europe**: shop based in the EU/EEA, Switzerland or the United Kingdom. When the shop and the delivery country are on opposite sides of a customs border (EU ↔ UK, EU ↔ Switzerland, EU ↔ Norway), say so: import VAT, duties and handling fees may apply.
-2. **Trustworthy**: a large chain, the brand's official store or authorised distributor, a recognised professional supplier, **or a small independent shop that passes the trust check below**. Size is not a criterion: a small specialist with clear company details is as acceptable as a chain. No Temu, AliExpress, Wish, Shein, or shops without a legal notice / company details. On a marketplace (Amazon, Bol, Cdiscount, Allegro, eBay…), prefer offers "sold and shipped by" the platform or the brand, and flag third-party sellers.
+Each link goes to a **different shop** and meets all of these:
+1. **In Europe**: shop based in the EU/EEA, Switzerland or the United Kingdom. When the shop and the delivery country are on opposite sides of a customs border (EU ↔ UK, EU ↔ Switzerland, EU ↔ Norway), say so, and say whether the shop collects import VAT and duties at checkout or whether they are due on delivery.
+2. **Trustworthy**: a large chain, the brand's official store or authorised distributor, a recognised professional supplier, or a small independent shop that passes `references/trust-check.md`. No Temu, AliExpress, Wish, Shein, or shops without a legal notice / company details. On a marketplace (Amazon, Bol, Cdiscount, Allegro, eBay, ePRICE…), prefer offers "sold and shipped by" the platform or the brand, and flag third-party sellers.
 3. **Readable**: the site exists in one of the user's readable languages (or offers such a version).
-4. **Delivers to the user's country**: check the shop's shipping page or checkout info; drop the shop if it does not.
-5. **Points to the product itself**: the link must open the product page of the recommended item (same brand, model, and variant such as size, colour, capacity or voltage), where it can be added to the basket. Never link to a home page, a category or brand page, a search results page, a price comparison page, or a similar product. If only such a page is found for a shop, do not count that shop; mention it as unverified at most.
-6. **In stock**: the product page must show the item as in stock / available to order for delivery (e.g. "In stock", "Op voorraad", "Auf Lager", "En stock", or a stated delivery date). Out of stock, "currently unavailable", discontinued, pre-order only, "notify me when available" or store pick-up only offers do not count. On Amazon, the variant and seller you link must be the one that is in stock. Give the delivery time when shown (e.g. "ships in 5–7 days").
+4. **Delivers to the user's country**: check the shop's shipping page or the product page; drop the shop if it does not.
+5. **Points to the product itself**: the link opens the product page of the recommended item and variant, where it can be added to the basket. Never a home page, category or brand page, search results page, price comparison page, or similar product.
+6. **In stock**: the product page shows the item in stock / available to order for delivery (e.g. "In stock", "Op voorraad", "Auf Lager", "En stock", "Delivered tomorrow", a stated delivery date). Out of stock, "currently unavailable", discontinued, pre-order only, "notify me when available" or store pick-up only offers do not count.
 
-### Trust check for small and independent shops
+## 5. Where to look, and with which tools
 
-A shop you do not know is acceptable when you can confirm, from its site or search results:
-- **Company details**: legal notice / imprint / "about us" with company name, physical address in Europe, and a company or VAT number.
-- **Clear terms**: shipping and returns pages, the EU 14-day right of withdrawal (for EU shops), usual payment methods (cards, PayPal, Bancontact, iDEAL, Klarna…), a contact email or phone.
-- **Track record**, at least one of: reviews on an independent platform (Trustpilot, Trusted Shops, Google, Kiyoh, eKomi…) with a decent rating and volume; a national e-commerce trust label (see `references/retailers.md`); listed as an official dealer on the brand's site; recommended on established forums or comparison sites for the field.
-
-Red flags, any one of which excludes the shop: no company details, payment only by bank transfer or crypto, prices far below every other shop, a very recent domain, many reviews about non-delivery, or copied product pages. Mark a small shop "independent shop" in the table so the user knows.
-
-## 3. Order of preference
-
+**Order of preference**:
 1. Shops in the delivery country, whatever their size: local independent shops and specialists as well as local versions of European chains.
 2. Shops in neighbouring countries that ship there (same customs zone first).
-3. European specialists for the field (electronics, fasteners, photo, 3D printing, bikes, music, model making, sewing…), often small businesses, and the brand's official EU/UK store.
+3. European specialists for the field and the brand's official EU/UK store.
 
-**Include small shops**: do not stop at the big chains. Among the links, include at least one independent or specialist shop when one meets all the rules; it often has the best price, stock of niche items, or expert advice. A small shop and a chain with the same total are equally good; mention the small one's advantages (specialist, local, faster delivery) when relevant.
+Always check Amazon's European storefronts too (`references/amazon.md`). Include at least one independent or specialist shop when one meets all the rules; a small shop and a chain with the same total are equally good.
 
-**Always check Amazon's European storefronts too** (see section 4), whatever the delivery country.
+**Tools**: use web search and page fetching first. Check `references/retailers.md` for shops known to block fetching, and do not waste attempts on them. Use a browser (browser extension, built-in browser pane, computer use) only:
+- for a **major candidate** that blocks fetching: Amazon's local storefront, the delivery country's largest chain for the product type, or the brand's official store; or
+- when, without it, fewer than 3 compliant links would remain.
 
-`references/retailers.md` lists well-known shops per country and per field as a starting point. It is not exhaustive and can be outdated: always confirm with a real search.
+In the browser:
+- **Read only**. Never sign in, create an account, add to basket, open the basket or checkout, or accept anything beyond declining cookies. If a price, variant or stock is only visible after adding to the basket, mark it "not verified".
+- **Privacy**: the browser may be signed in to the user's accounts and show their name, address or delivery location (e.g. Amazon's "Delivering to …"). Use this only to confirm delivery to their country; never repeat the address, name or account details in the answer.
+- Say in the answer which shops were checked with the browser.
 
-## 4. Amazon in Europe
+## 6. Method
 
-Amazon's European storefronts are trustworthy retailers when the offer is sold by Amazon itself, and they often ship across borders. Consider all of them, not only the one for the user's country:
+1. Search for the exact reference (section 3) with web search, querying several shops separately. Use a more thorough search mode when price and stock matter. To find small shops too: search in the delivery country's language with buying words ("kopen", "acheter", "kaufen", "comprar", "acquistare"…) plus the model; check price comparison sites and the brand's "where to buy" page; then link to the shop's own product page.
+2. Only give URLs found in search results or opened pages: **never invent or reconstruct a link**.
+3. **Never trust prices or stock from search snippets or comparison sites**: they are often stale or wrong. Read them on the product page.
+4. **Check that each page is the right product**: the page title or heading names the recommended item and variant, not another model, a bundle or an accessory. A URL that redirects to a home page, category, search page or "product not found" is rejected. If a page is long and gets cut, check the price is plausible against the other shops.
+5. **Find the shipping cost to the delivery country** from the product page or the shop's shipping page for that country. Take the standard home delivery rate for one unit; note any free-shipping threshold. Many shops show shipping only at checkout: then write "not verified". Across a customs border, include import VAT/duties when the shop shows them, or flag them as not included.
+6. If a page could not be read and the browser rule does not apply, the link does not count towards the minimum; give it only as an extra, marked "not verified".
+7. Search more shops until you reach the target number of compliant links. If fewer are found, give the ones found and say why (few sellers, out of stock, discontinued…). If fewer than 3 are found, also suggest an equivalent product in stock at at least 3 compliant shops, or say what to search for and where.
 
-| Storefront | Country | Notes |
-|---|---|---|
-| amazon.de | Germany | Widest catalogue, often the lowest price; English interface available |
-| amazon.fr | France | |
-| amazon.it | Italy | |
-| amazon.es | Spain | English interface available |
-| amazon.nl | Netherlands | English interface available |
-| amazon.com.be | Belgium | French, Dutch and English |
-| amazon.pl | Poland | English interface available |
-| amazon.se | Sweden | English interface available |
-| amazon.ie | Ireland | |
-| amazon.co.uk | United Kingdom | Outside the EU: customs for EU deliveries (Amazon often shows an "import fees deposit" at checkout) |
+## 7. Format
 
-How to use them:
-1. Start with the user's local storefront (or the nearest one if their country has none, e.g. Luxembourg, Austria, Portugal), then compare with amazon.de, amazon.fr and others that deliver there. Recommend the storefront with the best total price (item + shipping + any import fees), and mention a notably cheaper alternative storefront.
-2. **Check delivery**: the product page must not say the item cannot be shipped to the selected location. Many items sold by Amazon ship within the EU, but third-party offers often do not.
-3. **Check the seller**: "Ships from and sold by Amazon" (or the brand's official store) is preferred. For third-party sellers, give the seller's name and rating, or skip the offer.
-4. The same product usually has the same ASIN on every storefront. A link built as `https://www.amazon.<tld>/dp/<ASIN>` is allowed **only after opening it** and confirming it shows the right product; otherwise give only URLs found in search results. Strip tracking and affiliate parameters from Amazon URLs (keep `/dp/<ASIN>`).
-5. **Diversity**: at most 2 of the links (1 when giving 3 links) may be Amazon storefronts, and only if their totals differ; the others must be non-Amazon shops, unless not enough compliant shops sell the product (say so).
-
-## 5. Method
-
-**Tools: search and fetch first, browser only if indispensable.** Get the information with web search and by fetching pages (a web fetch / URL reading tool). Avoid browser tools (a browser extension, a built-in browser pane, computer use): they are slow and act in a real browser session. Use a browser only when **all** of these hold:
-- the information is required by the rules above (product match, stock, delivery or shipping cost);
-- search results and fetched pages do not give it (page needs JavaScript, blocks fetching, or shows the price only in the basket), and no other compliant shop gives it without a browser;
-- without it, fewer than 3 compliant links would remain.
-
-Otherwise mark the point "not verified" or move on to another shop. When you do use a browser: read only, never sign in, create an account, accept anything beyond declining cookies, or go past the basket; and say in the answer which shops were checked with the browser.
-
-"Open the page" below means fetching it, not a browser, unless the conditions above are met.
-
-1. Search for the exact product (model, reference, EAN) with web search, querying several shops separately, including at least two Amazon storefronts. Use a more thorough search mode when price and stock matter.
-   To find small shops too: search in the delivery country's language with buying words ("kopen", "acheter", "kaufen", "comprar", "acquistare"…) plus the model; check price comparison sites that list independent shops (Idealo, Geizhals, Tweakers Pricewatch, Kieskeurig, LesNumériques, PriceRunner…) and the brand's "where to buy" or dealer locator page; for niche items, search specialist shops for the field. Then link to the shop's own product page, never to the comparison page.
-2. Only give URLs actually found in search results or opened pages: **never invent or reconstruct a link**. When possible, open the page to confirm product, price, stock and delivery to the user's country.
-3. **Check that each URL is the right product page**: the page title or heading must name the recommended item (brand + model + variant), not a different model, a bundle or an accessory for it. A URL that redirects to a home page, a category, a search page or a "product not found" page is rejected. When a page could not be opened, say that the product match was not confirmed.
-4. **Check stock on the page itself**, not from a search snippet or a price comparison site, which are often out of date. If the stock status cannot be read (page not opened, stock shown only at checkout), the link does not count towards the minimum; give it only as an extra, marked "stock not verified".
-5. **Find the shipping cost to the delivery country** for each offer: from the product page, the shop's shipping/delivery page for that country, or, only if indispensable (see Tools above), the basket when it shows it without an account. Take the standard home delivery rate for one unit; note any free-shipping threshold (e.g. "free from €50"). Across a customs border, add the import VAT/duties when the shop shows them (e.g. Amazon's import fees deposit), or flag them as not included. If the cost cannot be found, write "not verified" rather than guessing.
-6. For each link, state: shop, country, price incl. VAT, shipping cost to the delivery country, total, stock status and delivery time, and anything that could not be verified.
-7. Search more shops until you reach the target number of compliant links (see section 2). If fewer are found, give the ones found and say why (few sellers, out of stock elsewhere…). If fewer than 3 are found, also suggest an equivalent product in stock at at least 3 compliant shops, or say what to search for and where.
-
-## 6. Format
-
-For each product, a **comparison table sorted by total (cheapest first)**, with the delivery country in the shipping column heading:
+Start with the exact reference searched (section 3). Then, for each product, a **comparison table sorted by total (cheapest first)**, with the delivery country in the shipping column heading:
 
 | # | Shop (country) | Product | Price incl. VAT | Shipping to <country> | Total | Stock / delivery |
 |---|---|---|---|---|---|---|
@@ -110,6 +95,8 @@ For each product, a **comparison table sorted by total (cheapest first)**, with 
 
 - Prices in the delivery country's currency; convert and say so when a shop prices in another currency.
 - When the shipping cost is not verified, write "not verified" and mark the total with "+ shipping"; sort such rows after the verified ones with the same price.
-- Under the table, one line per notable point: cheapest total, fastest delivery, free-shipping thresholds, third-party sellers, customs, and for each independent shop the trust evidence found (e.g. "Trustpilot 4.6/5, 2,000 reviews; BeCommerce label").
+- **Time-limited deals**: when the page shows a deadline ("Ends in 11 h", "until 20/12", "Deal of the day"), add it to the row (e.g. "deal, ends today 23:59") and say the price may go back up; give the usual price when shown.
+- Under the table, one line per notable point: cheapest total, fastest delivery, free-shipping thresholds, third-party sellers, customs, and for each independent shop the trust evidence found.
+- With bundle mode on, add the bundle summary (section 1) after the tables.
 
-End with one line on what was not verified and when prices were checked (e.g. "Prices, shipping and stock checked on 2026-11-29; shipping to Belgium not confirmed for shop X.").
+End with one line on what was not verified, which shops were checked in the browser, and when prices were checked (e.g. "Prices, shipping and stock checked on 2026-11-30; Amazon and Coolblue checked in the browser; shipping to Belgium not confirmed for LDLC.").

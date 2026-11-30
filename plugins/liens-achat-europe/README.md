@@ -11,7 +11,11 @@ Claude skill / Claude Code plugin: whenever Claude recommends a product to buy, 
 
 Amazon's European storefronts (.de, .fr, .it, .es, .nl, .com.be, .pl, .se, .ie, .co.uk) are always checked too: Claude compares them, keeps offers sold by Amazon that ship to your country, and uses at most 2 Amazon storefronts among the links.
 
-Links always point to the product page of the recommended item (never a home, category or search page), only for items shown in stock on that page, always come from a real search, never invented, with price, stock and what could not be verified. Results come as a **comparison table** sorted by total: price, shipping cost to your country, total, stock and delivery time. Claude gathers the information with web search and page fetching, and uses a browser only when it is indispensable. A list of well-known shops per country is included as a starting point ([`references/retailers.md`](skills/liens-achat-europe/references/retailers.md)).
+Links always point to the product page of the recommended item (never a home, category or search page), only for items shown in stock on that page, always come from a real search, never invented, with price, stock and what could not be verified. Results come as a **comparison table** sorted by total: price, shipping cost to your country, total, stock and delivery time. Before searching, Claude pins down the exact current reference (variant, part number) and checks whether the product is discontinued, in which case it looks for the successor. Time-limited deals are flagged with their deadline.
+
+Claude gathers the information with web search and page fetching. It uses a browser only for major shops that block automated reading (such as Amazon) or when fewer than 3 offers could otherwise be verified, read only: it never adds to the basket or signs in, and never repeats the address or account details a signed-in browser may show.
+
+Reference files: [`amazon.md`](skills/liens-achat-europe/references/amazon.md), [`trust-check.md`](skills/liens-achat-europe/references/trust-check.md) and [`retailers.md`](skills/liens-achat-europe/references/retailers.md) (shops per country, shops that block automated reading, national trust labels).
 
 ## Install
 
@@ -33,6 +37,18 @@ I live in Belgium; deliveries go there. I read French and English.
 ```
 
 Without it, Claude asks once or states the country it assumed. The instruction can be written in any language, and Claude answers in yours.
+
+## Options
+
+Set them in the conversation or in your instructions:
+
+| Option | Default | Example |
+|---|---|---|
+| Delivery country | from context, otherwise asked | `I live in Belgium` |
+| Number of links | 5 | `always give me 10 offers` |
+| Bundle mode | off | `liens-achat-europe: bundle mode on` |
+
+**Bundle mode** groups several recommended products by shop to save shipping and reach free-shipping thresholds, and shows the cheapest combination.
 
 ## License
 
