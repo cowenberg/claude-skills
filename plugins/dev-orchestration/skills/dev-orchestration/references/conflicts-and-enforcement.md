@@ -19,7 +19,7 @@
 
 ## The task registry
 
-`docs/agents/assignments.json` (template: [../templates/assignments.json](../templates/assignments.json)) is owned by the orchestrator. `docs/agents/assignments.md` is generated from it (`registry_tool.py render`); never edit it by hand.
+`docs/agents/assignments.json` (template: [../templates/assignments.json](../templates/assignments.json)) is owned by the orchestrator, who changes it **only through `registry_tool.py add / start / status`** (validated, overlap-checked, view re-rendered). `docs/agents/assignments.md` is generated from it; never edit either by hand.
 
 Each task:
 
@@ -53,6 +53,8 @@ The `policy` object overrides defaults from `registry.py` (`DEFAULT_POLICY`):
 | `acceptance_agents` | `bdd` (add `bdd-<surface>` names if there are several) |
 | `role_write_roots` | `reviewer` → `docs/reviews/code/**`; `spec-critic` → `docs/reviews/spec/**` |
 | `readonly_agents` | `reviewer`, `spec-critic` |
+| `agent_memory_paths` | `.claude/agent-memory/{agent}/**`, `.claude/agent-memory-local/{agent}/**`: always writable by that agent (subagent `memory`) |
+| `team` | `full` or `compact`, set by the bootstrap (compact: the reviewer also writes `docs/reviews/spec/**`) |
 | `readonly_bash_allow` | read-only git commands, `grep`, `head`, `tail`, `wc`, `sort`, `ls`, `cat`, `run_suite.py`, `registry_tool.py` |
 | `model_tiers` | not used by the hooks; documents the tier → alias mapping |
 
@@ -73,13 +75,16 @@ Configured in `.claude/settings.json` ([../templates/hooks/settings.json](../tem
 | `PreToolUse` `Write\|Edit\|MultiEdit\|NotebookEdit` | `scope_guard.py` | Finds the current task and blocks (exit 2, reason on stderr) any write outside its `write_paths`, in the orchestrator's files, in acceptance paths for non-bdd agents, or outside a read-only role's report folder. Main session: blocked only in acceptance paths. |
 | `PreToolUse` `Bash\|PowerShell` | `bash_guard.py` | Subagents: no push, no history-destroying git command; read-only agents limited to `readonly_bash_allow`, no redirection or substitution. Main session: an `ask` decision before force push, `reset --hard`, `clean -f`, history rewrite, remote branch deletion. |
 | `PostToolUse` `Write\|Edit\|MultiEdit\|NotebookEdit` | `post_write_check.py` | Runs the `on_write` checks of `quality.json` matching the file (lint, fast tests of the module). Failure → exit 2: the output reaches the agent immediately. |
+| `PostToolUse` `Bash\|PowerShell` | `post_bash_scope.py` | Subagents with an active task: lists every file changed in the checkout (committed since the main branch, staged, unstaged, untracked; `.gitignore` respected) and reports any out-of-scope one (exit 2) so the agent undoes it at once. |
 
 Guards use `"onFailure": "block"` so a crashing or missing interpreter blocks instead of silently allowing (requires a recent Claude Code; remove the key on older versions and rely on exit 2). The scope guard fails closed for subagents (unreadable registry, internal error → blocked).
 
 Tools (not hooks), same folder:
 
-- `registry_tool.py` — `validate`, `can-start <id>`, `render [--check]`, `check-branch`.
+- `registry_tool.py` — `add`, `start <id>`, `status <id> <status>`, `validate`, `can-start <id>`, `render [--check]`, `check-branch`.
 - `run_suite.py <suite>|all` — runs `quality.json` suites; one entry point for local runs, integration and CI.
+
+**Python interpreter.** The bootstrap writes into each hook command an interpreter that works on the machine (`python3` is a Microsoft Store stub on many Windows machines; with `onFailure: block` a wrong name would block every write). Commands in `quality.json` use the `{python}` placeholder, replaced by the interpreter running the hook, so they never depend on naming. If the project is shared across machines with different interpreter names, use the name that works everywhere (often `python` with a virtual environment) and record it as a `tech-` decision.
 - `check_budgets.py` — compares measurements with performance budgets.
 
 ## How a hook knows who is writing
@@ -94,7 +99,7 @@ This is more reliable than `cwd` alone (which changes when the agent `cd`s) and 
 
 ## What the hooks do not cover
 
-- **Writes through the shell** (`echo > file`, scripts, code generators) by implementation agents are not intercepted by the write hook. Defenses: read-only agents get a restricted shell; every branch passes `registry_tool.py check-branch` before integration and in CI, which checks **every changed file** of the branch against its task's scope.
+- **Writes through the shell** (`echo > file`, scripts, code generators) are not blocked *before* they happen. They are caught right after: `post_bash_scope.py` reports out-of-scope changes to the agent after each shell command; read-only agents get a restricted shell; and every branch passes `registry_tool.py check-branch` before integration and in CI. Files written outside the agent's checkout by the shell are only caught by review.
 - Role rules that are not about paths (a backend agent making a UX decision) rely on the agent definitions and on review.
 - Project-level hooks run only after the workspace trust dialog is accepted.
 
@@ -110,11 +115,10 @@ Protect the main branch on GitHub (required checks, no direct push) once CI exis
 
 ## Installing and testing
 
-1. Copy `templates/hooks/*.py`, `quality.json` and `tests/` to `.claude/hooks/`; `settings.json` to `.claude/settings.json` (merge if one exists).
-2. Adjust the interpreter in `settings.json`: `python3` on macOS/Linux; on Windows `python` or `py` with `"args": ["-3", ...]` (check which one runs Python 3).
-3. Adapt `quality.json` (`on_write` and `suites`) to the stack.
-4. Run `python .claude/hooks/run_suite.py hooks` — all tests must pass.
-5. Smoke test in Claude Code: launch a subagent on a dummy task and check that a write outside its paths is blocked with the hook's message; then delete the dummy task.
+1. `python ${CLAUDE_SKILL_DIR}/scripts/bootstrap.py <project> …` installs the hooks, the settings (merged into an existing file, with a working interpreter) and runs the hook tests.
+2. Adapt `quality.json` (`on_write` and `suites`) to the stack; use `{python}` for Python commands.
+3. `<python> .claude/hooks/run_suite.py hooks` after any change to the hooks — all tests must pass.
+4. **Smoke test in real Claude Code** (after installing or updating Claude Code, or when in doubt): `python ${CLAUDE_SKILL_DIR}/scripts/smoke_test.py`. It builds a throwaway project, runs `claude -p` with a subagent, and checks that in-scope writes succeed and out-of-scope writes are blocked by the hooks. It needs the `claude` CLI and uses a little of the user's quota (small model, a few cents): ask first. Verified with Claude Code 2.1.332 on Windows: subagent `agent_type`, worktree isolation, branch matching, write blocking and post-shell feedback all work as described here.
 
 ## Troubleshooting
 
@@ -125,3 +129,6 @@ Protect the main branch on GitHub (required checks, no direct push) once CI exis
 | "belongs to the orchestrator" | Expected: the agent must report the needed change. |
 | Writes go through unchecked | Hook not loaded (trust dialog, invalid JSON in settings, wrong interpreter). Run `/hooks` in a terminal session or check the debug log. |
 | Post-write check nags about a missing tool | Install it or remove the check from `quality.json`. |
+| Every write is blocked with a hook error | The interpreter in `.claude/settings.json` does not run (for example the `python3` Store stub on Windows). Re-run the bootstrap's detection: `python <skill>/scripts/bootstrap.py . --skip-tests` keeps files, so fix the `command` by hand to the interpreter it reports. |
+| An agent has no shell tool (Windows) | On native Windows the shell tool may be `PowerShell` instead of `Bash`: agent `tools` must list both (the templates do). The hooks cover both. |
+| An agent is told to undo files it did not mean to create | Tool output not ignored: add it to `.gitignore`. |

@@ -1,5 +1,5 @@
 {
-  "_doc": "Checks used by post_write_check.py (on_write: fast, per file, {file} and {dir} placeholders) and run_suite.py (suites: full project). Commands are lists of strings run without a shell from the checkout root. Replace the examples with the project's stack at bootstrap; an empty suite fails on purpose.",
+  "_doc": "Checks used by post_write_check.py (on_write: fast, per file, {file}, {dir} and {python} placeholders; {python} is the interpreter running the hook, so never write python/python3/py) and run_suite.py (suites: full project). Commands are lists of strings run without a shell from the checkout root. Replace the examples with the project's stack at bootstrap; an empty suite fails on purpose.",
   "on_write": [
     {
       "name": "ruff",
@@ -20,7 +20,7 @@
     "acceptance": [],
     "differential": [],
     "perf": [],
-    "hooks": [["python", "-m", "unittest", "discover", "-s", ".claude/hooks/tests"]]
+    "hooks": [["{python}", "-m", "unittest", "discover", "-s", ".claude/hooks/tests"]]
   },
   "_examples": {
     "python": {
@@ -28,7 +28,7 @@
       "unit": [["pytest", "tests/unit", "-q"]],
       "acceptance": [["pytest", "tests/acceptance", "-q"]],
       "differential": [["pytest", "tests/differential", "-q"]],
-      "perf": [["python", "perf/measure.py", "--out", "perf/measurements.json"], ["python", ".claude/hooks/check_budgets.py", "perf/budgets.json", "perf/measurements.json"]]
+      "perf": [["{python}", "perf/measure.py", "--out", "perf/measurements.json"], ["{python}", ".claude/hooks/check_budgets.py", "perf/budgets.json", "perf/measurements.json"]]
     },
     "typescript": {
       "lint": [["npx", "--no-install", "eslint", "."], ["npx", "--no-install", "tsc", "--noEmit"]],

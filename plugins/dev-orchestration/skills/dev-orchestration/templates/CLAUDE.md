@@ -22,7 +22,7 @@ This project uses the dev-orchestration skill: the main session is the orchestra
 
 - Spec: `docs/spec/README.md` (index) — the written spec and `docs/decisions/` are the memory of the project.
 - Tasks: `docs/agents/assignments.json` (view: `assignments.md`).
-- Checks: `python .claude/hooks/run_suite.py all` must be green on the main branch.
+- Checks: `{{PYTHON}} .claude/hooks/run_suite.py all` must be green on the main branch.
 
 ## Language
 

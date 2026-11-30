@@ -17,7 +17,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -48,6 +50,7 @@ DEFAULT_POLICY = {
         "spec-critic": ["docs/reviews/spec/**"],
     },
     "readonly_agents": ["reviewer", "spec-critic"],
+    "agent_memory_paths": [".claude/agent-memory/{agent}/**", ".claude/agent-memory-local/{agent}/**"],
     "readonly_bash_allow": [
         "git diff",
         "git log",
@@ -67,8 +70,10 @@ DEFAULT_POLICY = {
         "cat",
         "python .claude/hooks/run_suite.py",
         "python3 .claude/hooks/run_suite.py",
+        "py -3 .claude/hooks/run_suite.py",
         "python .claude/hooks/registry_tool.py",
         "python3 .claude/hooks/registry_tool.py",
+        "py -3 .claude/hooks/registry_tool.py",
     ],
 }
 
@@ -180,6 +185,15 @@ def tasks_overlap(first: dict, second: dict) -> list[tuple[str, str]]:
     ]
 
 
+def resolve_command(command: list[str]) -> list[str] | None:
+    """Command ready for subprocess: "{python}" becomes the running interpreter
+    (so configs never depend on python/python3/py naming), and the executable is
+    resolved on PATH (needed on Windows for .cmd shims such as npx). None if missing."""
+    parts = [sys.executable if part == "{python}" else part for part in command]
+    executable = shutil.which(parts[0])
+    return [executable, *parts[1:]] if executable else None
+
+
 def run_git(directory: Path, *args: str) -> str | None:
     try:
         result = subprocess.run(
@@ -278,6 +292,35 @@ def find_writing_task(registry: dict, context: WriteContext) -> tuple[dict | Non
         f"this checkout is on branch '{branch}', which matches none of the active tasks of agent "
         f"'{context.agent}' ({expected}). Switch to the task branch first (git switch -c <branch>)"
     )
+
+
+def is_agent_memory(rel_path: str, agent: str, policy: dict) -> bool:
+    """Subagents with `memory` enabled may always write their own memory folder."""
+    patterns = [pattern.replace("{agent}", agent) for pattern in policy["agent_memory_paths"]]
+    return matches_any(rel_path, patterns)
+
+
+def _porcelain_paths(output: str) -> list[str]:
+    """Paths from `git status --porcelain=v1 -z` output (rename sources skipped)."""
+    entries = output.split("\0")
+    paths, index = [], 0
+    while index < len(entries):
+        entry = entries[index]
+        index += 1
+        if len(entry) < 4:
+            continue
+        paths.append(entry[3:])
+        index += 1 if entry[0] in "RC" else 0
+    return paths
+
+
+def changed_paths(checkout: Checkout, base: str) -> list[str] | None:
+    """Files changed on this checkout: committed since `base`, staged, unstaged and untracked."""
+    status = run_git(checkout.root, "status", "--porcelain=v1", "-z", "-uall")
+    if status is None:
+        return None
+    committed = run_git(checkout.root, "diff", "--name-only", f"{base}...HEAD") or ""
+    return sorted(set(_porcelain_paths(status)) | {line for line in committed.splitlines() if line})
 
 
 def scope_violation(rel_path: str, task: dict, policy: dict) -> str | None:

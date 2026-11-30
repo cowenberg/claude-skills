@@ -1,7 +1,7 @@
 ---
 name: bdd
 description: Translates the stabilized spec into Gherkin scenarios in business language, writes step definitions once the contract is frozen, writes differential tests of the invariants, and checks the code's conformance with the spec. Never modifies production code.
-tools: Read, Grep, Glob, Edit, Write, Bash
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: sonnet
 isolation: worktree
 color: green

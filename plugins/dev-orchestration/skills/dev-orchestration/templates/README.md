@@ -1,38 +1,36 @@
 # Templates — install map
 
-Copy each template to its destination during bootstrap (Procedure A, step 3), then replace every `{{PLACEHOLDER}}`. Templates are stack-agnostic: adapt paths, commands and tools to the project's stack, and delete what does not apply.
+**Do not copy these by hand:** `scripts/bootstrap.py` installs them (Procedure A, step 4), never overwriting existing files, and fills `{{SKILL_DIR}}` (absolute folder of this skill) and `{{PYTHON}}` (the interpreter that works on this machine). Its report lists the other `{{PLACEHOLDERS}}`, which the orchestrator fills with the user. This table says where each template goes and what to adapt afterwards.
 
-`{{SKILL_DIR}}` = the absolute directory of this skill (the folder holding `SKILL.md`), so agent definitions can point to the references.
+| Template | Destination | Installed | Adapt afterwards |
+|---|---|---|---|
+| `agents/spec-critic.md` | `.claude/agents/spec-critic.md` | full team | — |
+| `agents/bdd.md` | `.claude/agents/bdd.md` | always | one per surface if needed (`bdd-<surface>`, add to `policy.acceptance_agents`) |
+| `agents/reviewer.md` | `.claude/agents/reviewer.md` | always | — (project memory in `.claude/agent-memory/reviewer/`) |
+| `agents/backend.md` | `.claude/agents/<name>.md` | full team, one per `--backend` | modules, paths, stack; mark the contract owner |
+| `agents/frontend.md` | `.claude/agents/frontend-<surface>.md` | full team, one per `--frontend` | paths, stack |
+| `agents/developer.md` | `.claude/agents/developer.md` | compact team | stack |
+| `CLAUDE.md` | `CLAUDE.md` | always | product, invariants, stack, product language — keep it short |
+| `spec/README.md` | `docs/spec/README.md` | always | domains, invariants, actors, glossary, budgets |
+| `spec/domain.md` | `docs/spec/<domain>.md` | by the orchestrator, per domain | — |
+| `assignments.json` | `docs/agents/assignments.json` | always (with `policy.team`) | `model_tiers` after checking the current models |
+| `hooks/settings.json` | `.claude/settings.json` | always (merged into an existing file) | — |
+| `hooks/*.py`, `hooks/quality.json`, `hooks/tests/` | `.claude/hooks/` | always | `quality.json`: `on_write` checks and `suites` for the stack (`{python}` for Python commands) |
+| `gitignore` | `.gitignore` | always (lines merged) | add the stack's generated files |
+| `ci/ci.yml` | `.github/workflows/ci.yml` | always | stack setup steps, services; check action versions |
+| `perf/budgets.json` | `perf/budgets.json` | always | numbers agreed with the user |
+| `lint/ruff.toml` | `ruff.toml` (or merge into `pyproject.toml` as `[tool.ruff]`) | `--lint python` | — |
+| `lint/eslint.config.mjs` | `eslint.config.mjs` | `--lint typescript` | — |
+| `lint/detekt.yml` | `config/detekt.yml` | `--lint kotlin` | — |
+| `lint/.swiftlint.yml` | `.swiftlint.yml` | `--lint swift` | — |
+| `lint/.golangci.yml` | `.golangci.yml` | `--lint go` | — |
+| `lint/analysis_options.yaml` | `analysis_options.yaml` | `--lint dart` | DCM is paid: ask the user |
+| `task-brief.md` | prompt of each Agent launch | not copied | — |
+| `decision.md` | `docs/decisions/YYYY-MM-DD-[tech-]<slug>.md` | not copied (folder created) | per decision |
+| `spec-review.md`, `code-review.md` | `docs/reviews/{spec,code}/<task-id>.md` | not copied (folders created) | written by the reviewing agents |
+| `usability-review.md` | `docs/ux/<screen>.md` | not copied (folder created) | written by frontend agents / developer |
+| `release.md` | `docs/releases/<version>.md` | not copied (folder created) | per test version |
 
-| Template | Destination | Notes |
-|---|---|---|
-| `agents/spec-critic.md` | `.claude/agents/spec-critic.md` | |
-| `agents/bdd.md` | `.claude/agents/bdd.md` | one per surface if needed (`bdd-<surface>`, add to `policy.acceptance_agents`) |
-| `agents/reviewer.md` | `.claude/agents/reviewer.md` | |
-| `agents/backend.md` | `.claude/agents/backend[-<module>].md` | one per disjoint module set; mark the one that owns contract tasks |
-| `agents/frontend.md` | `.claude/agents/frontend-<surface>.md` | one per surface (web, mobile…) |
-| `CLAUDE.md` | `CLAUDE.md` | keep it short |
-| `spec/README.md` | `docs/spec/README.md` | index, invariants, glossary |
-| `spec/domain.md` | `docs/spec/<domain>.md` | one per domain |
-| `assignments.json` | `docs/agents/assignments.json` | then `registry_tool.py render` → `assignments.md` |
-| `task-brief.md` | used in each Agent launch prompt | not copied |
-| `decision.md` | `docs/decisions/YYYY-MM-DD-[tech-]<slug>.md` | per decision |
-| `spec-review.md` | `docs/reviews/spec/<task-id>.md` | written by the spec-critic |
-| `code-review.md` | `docs/reviews/code/<task-id>.md` | written by the reviewer |
-| `usability-review.md` | `docs/ux/<screen>.md` | written by frontend agents |
-| `release.md` | `docs/releases/<version>.md` | per test version |
-| `hooks/settings.json` | `.claude/settings.json` | merge with an existing file; adjust the interpreter (`python3` / `python` / `py`) |
-| `hooks/*.py`, `hooks/quality.json` | `.claude/hooks/` | adapt `quality.json` to the stack |
-| `hooks/tests/` | `.claude/hooks/tests/` | must pass: `python .claude/hooks/run_suite.py hooks` |
-| `ci/ci.yml` | `.github/workflows/ci.yml` | add the stack setup steps |
-| `perf/budgets.json` | `perf/budgets.json` | numbers agreed with the user |
-| `lint/ruff.toml` | merge into `pyproject.toml` (`[tool.ruff]`) or `ruff.toml` | Python |
-| `lint/eslint.config.mjs` | `eslint.config.mjs` | JavaScript / TypeScript |
-| `lint/detekt.yml` | `config/detekt.yml` | Kotlin |
-| `lint/.swiftlint.yml` | `.swiftlint.yml` | Swift |
-| `lint/.golangci.yml` | `.golangci.yml` | Go |
-| `lint/analysis_options.yaml` | `analysis_options.yaml` | Dart / Flutter |
+The bootstrap also creates `docs/decisions/`, `docs/reviews/spec/`, `docs/reviews/code/`, `docs/ux/`, `docs/releases/`, `spikes/` and renders `docs/agents/assignments.md`.
 
-Also create `docs/decisions/`, `docs/reviews/spec/`, `docs/reviews/code/`, `docs/ux/`, `docs/releases/`, `spikes/` (each with a `.gitkeep` or README).
-
-`features/`, `tests/acceptance/` and `tests/differential/` (BDD framework, differential harness) are set up by the **bdd agent** in a first `tooling` task: the scope guard blocks the orchestrator there on purpose. Install the hooks last, after the files the orchestrator writes itself, then run their tests.
+`features/`, `tests/acceptance/` and `tests/differential/` (BDD framework, differential harness) are set up by the **bdd agent** in a first `tooling` task (already in the registry as T1): the scope guard blocks the orchestrator there on purpose.

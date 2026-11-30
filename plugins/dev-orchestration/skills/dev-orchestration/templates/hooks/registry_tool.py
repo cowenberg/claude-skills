@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
 """Orchestrator tool for the task registry (docs/agents/assignments.json).
 
-Commands:
+Commands that change the registry (they validate, save and re-render the view):
+  add --title T --agent A --model M --rationale R --circuit C --path GLOB [--path ...]
+      [--id ID] [--kind K] [--effort E] [--branch B | --no-branch] [--spec F] [--scenario F]
+      [--depends-on ID] [--notes N]   add a task (status planned; branch task/<id>-<slug> by default)
+  start TASK_ID                  overlap check, then status in_progress
+  status TASK_ID STATUS [--report PATH]   change status (overlap check when it reserves paths)
+
+Read-only commands:
   validate                       check fields, statuses and path overlaps between reserving tasks
   can-start TASK_ID              check TASK_ID overlaps no reserving task (run before starting it)
   render [--check]               write docs/agents/assignments.md from the JSON (--check: fail if stale)
@@ -16,12 +23,15 @@ Exit code 0 = OK, 1 = problems found (listed on stderr).
 from __future__ import annotations
 
 import argparse
+import json
+import re
 import sys
 
 import registry as reg
 
 MARKDOWN_PATH = "docs/agents/assignments.md"
 REQUIRED_FIELDS = ("id", "title", "agent", "model", "model_rationale", "circuit", "status", "write_paths")
+WRITE_COMMANDS = frozenset({"add", "start", "status"})
 COLUMNS = ("ID", "Title", "Agent", "Model (why)", "Circuit", "Status", "Branch", "Write paths", "Links")
 
 
@@ -126,6 +136,83 @@ def render(registry: dict, check_only: bool) -> list[str]:
     return []
 
 
+def find_task(registry: dict, task_id: str) -> dict:
+    task = next((t for t in registry["tasks"] if t.get("id") == task_id), None)
+    if task is None:
+        raise reg.RegistryError(f"unknown task '{task_id}'")
+    return task
+
+
+def save(registry: dict) -> list[str]:
+    problems = validate(registry)
+    if problems:
+        return problems
+    path = reg.project_dir() / reg.REGISTRY_PATH
+    text = json.dumps(registry, indent=2, ensure_ascii=False) + "\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return render(registry, check_only=False)
+
+
+def next_id(registry: dict) -> str:
+    numbers = [int(m.group(1)) for t in registry["tasks"] if (m := re.fullmatch(r"T(\d+)", str(t.get("id"))))]
+    return f"T{max(numbers, default=0) + 1}"
+
+
+def slug(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].rstrip("-")
+
+
+def default_branch(registry: dict, args: argparse.Namespace, task_id: str) -> str | None:
+    if args.no_branch or args.agent in reg.policy_of(registry)["readonly_agents"]:
+        return None
+    return args.branch or f"task/{task_id}-{slug(args.title)}"
+
+
+def add_task(registry: dict, args: argparse.Namespace) -> list[str]:
+    task_id = args.id or next_id(registry)
+    task = {
+        "id": task_id,
+        "title": args.title,
+        "agent": args.agent,
+        "model": args.model,
+        "effort": args.effort,
+        "model_rationale": args.rationale,
+        "circuit": args.circuit,
+        "kind": args.kind,
+        "branch": default_branch(registry, args, task_id),
+        "write_paths": args.path,
+        "status": "planned",
+        "depends_on": args.depends_on or [],
+        "spec": args.spec or [],
+        "scenarios": args.scenario or [],
+        "reports": [],
+        "notes": args.notes or "",
+    }
+    registry["tasks"].append({key: value for key, value in task.items() if value is not None})
+    problems = save(registry)
+    if not problems:
+        print(f"[registry] added {task_id} (planned)")
+    return problems
+
+
+def set_status(registry: dict, args: argparse.Namespace) -> list[str]:
+    task = find_task(registry, args.task_id)
+    if args.new_status not in reg.ALL_STATUSES:
+        return [f"unknown status '{args.new_status}' (expected one of {', '.join(sorted(reg.ALL_STATUSES))})"]
+    task["status"] = args.new_status
+    if getattr(args, "report", None):
+        task.setdefault("reports", []).append(args.report)
+    return save(registry)
+
+
+def start_task(registry: dict, args: argparse.Namespace) -> list[str]:
+    problems = can_start(registry, args.task_id)
+    if problems:
+        return problems
+    args.new_status = "in_progress"
+    return set_status(registry, args)
+
+
 def branch_task(registry: dict, args: argparse.Namespace) -> dict | None:
     if args.task:
         return next((t for t in registry["tasks"] if t.get("id") == args.task), None)
@@ -152,6 +239,22 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--registry-ref", help="read the registry from this git ref")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("validate")
+    add = commands.add_parser("add")
+    for name in ("--title", "--agent", "--model", "--rationale"):
+        add.add_argument(name, required=True)
+    add.add_argument("--circuit", required=True, choices=sorted(reg.CIRCUITS))
+    add.add_argument("--path", action="append", required=True, help="write path glob (repeatable)")
+    for name in ("--id", "--kind", "--effort", "--branch", "--notes"):
+        add.add_argument(name)
+    add.add_argument("--no-branch", action="store_true", help="read-only task run in the main checkout")
+    for name in ("--spec", "--scenario", "--depends-on"):
+        add.add_argument(name, action="append")
+    start_parser = commands.add_parser("start")
+    start_parser.add_argument("task_id")
+    status = commands.add_parser("status")
+    status.add_argument("task_id")
+    status.add_argument("new_status")
+    status.add_argument("--report", help="report path to link to the task")
     start = commands.add_parser("can-start")
     start.add_argument("task_id")
     render_parser = commands.add_parser("render")
@@ -167,6 +270,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def dispatch(registry: dict, args: argparse.Namespace) -> list[str]:
     handlers = {
         "validate": lambda: validate(registry),
+        "add": lambda: add_task(registry, args),
+        "start": lambda: start_task(registry, args),
+        "status": lambda: set_status(registry, args),
         "can-start": lambda: can_start(registry, args.task_id),
         "render": lambda: render(registry, args.check),
         "check-branch": lambda: check_branch(registry, args),
@@ -176,6 +282,9 @@ def dispatch(registry: dict, args: argparse.Namespace) -> list[str]:
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
+    if args.registry_ref and args.command in WRITE_COMMANDS:
+        print("[registry] --registry-ref is read-only; it cannot be used with add, start or status", file=sys.stderr)
+        return 2
     try:
         problems = dispatch(load(args), args)
     except reg.RegistryError as error:

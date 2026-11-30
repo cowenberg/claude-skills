@@ -4,7 +4,8 @@
 Runs the fast checks configured in .claude/hooks/quality.json ("on_write")
 whose path patterns match the file just written, from the root of the
 checkout that holds the file. Placeholders in commands: {file} (path relative
-to the checkout root) and {dir} (its directory).
+to the checkout root), {dir} (its directory) and {python} (the interpreter
+running this hook).
 
 Failures: exit 2, the output goes to the agent on stderr so it fixes them now.
 Missing tools: reported as additional context, the write is not flagged.
@@ -13,7 +14,6 @@ Missing tools: reported as additional context, the write is not flagged.
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -52,12 +52,12 @@ def build_command(check: dict, target: Target) -> list[str]:
 
 def run_check(check: dict, target: Target) -> Outcome:
     command = build_command(check, target)
-    executable = shutil.which(command[0])
-    if executable is None:
+    resolved = reg.resolve_command(command)
+    if resolved is None:
         return Outcome(check["name"], "missing", f"'{command[0]}' is not installed or not on PATH")
     try:
         result = subprocess.run(
-            [executable, *command[1:]],
+            resolved,
             cwd=target.root,
             capture_output=True,
             text=True,

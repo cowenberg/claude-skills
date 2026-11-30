@@ -62,6 +62,8 @@ def evaluate_agent(request: WriteRequest, registry: dict | None) -> str | None:
     rel = reg.relative_posix(request.file_path, checkout.root)
     if rel is None:
         return "the file is outside the current checkout."
+    if reg.is_agent_memory(rel, request.agent, reg.policy_of(registry)):
+        return None
     task, reason = reg.find_writing_task(registry, reg.WriteContext(request.agent, checkout, rel))
     if task is None:
         return reason + "."

@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Install the dev-orchestration organization in a project (Procedure A, step 3).
+
+Usage (run with any Python 3.10+; paths are examples):
+  python bootstrap.py PROJECT_DIR [--team full|compact] [--backend NAME ...] [--frontend SURFACE ...]
+                      [--lint python|typescript|kotlin|swift|go|dart ...] [--python "py -3"]
+                      [--git-init] [--force] [--skip-tests]
+
+What it does, without ever overwriting an existing file (unless --force):
+- copies the agent definitions for the chosen team, CLAUDE.md, the spec index, the task
+  registry, review/decision templates' folders, the hooks and their tests, the CI workflow,
+  the performance budgets and the chosen lint configs;
+- detects a working Python interpreter (python3 is a Microsoft Store stub on many Windows
+  machines) and writes it into the hook commands of .claude/settings.json (merged into an
+  existing file);
+- merges .gitignore, fills {{SKILL_DIR}} and {{PYTHON}}, renders the registry view;
+- runs the hook tests in the project.
+Other {{PLACEHOLDERS}} are listed at the end: the orchestrator fills them with the user.
+Exit code 0 = installed and hook tests green; 1 = something needs attention (see the report).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parent.parent
+TEMPLATES = SKILL_DIR / "templates"
+VERSION_CHECK = "import sys; raise SystemExit(sys.version_info < (3, 10))"
+HOOK_FILES = (
+    "registry.py",
+    "scope_guard.py",
+    "bash_guard.py",
+    "post_write_check.py",
+    "post_bash_scope.py",
+    "registry_tool.py",
+    "run_suite.py",
+    "check_budgets.py",
+    "quality.json",
+    "tests/test_hooks.py",
+)
+LINT_FILES = {
+    "python": ("lint/ruff.toml", "ruff.toml"),
+    "typescript": ("lint/eslint.config.mjs", "eslint.config.mjs"),
+    "kotlin": ("lint/detekt.yml", "config/detekt.yml"),
+    "swift": ("lint/.swiftlint.yml", ".swiftlint.yml"),
+    "go": ("lint/.golangci.yml", ".golangci.yml"),
+    "dart": ("lint/analysis_options.yaml", "analysis_options.yaml"),
+}
+KEPT_FOLDERS = ("docs/decisions", "docs/reviews/spec", "docs/reviews/code", "docs/ux", "docs/releases", "spikes")
+PLACEHOLDER = re.compile(r"\{\{[A-Za-z_ ]+\}\}")
+
+
+@dataclass(frozen=True)
+class Copy:
+    """One template to install: source under templates/, destination in the project, text replacements."""
+
+    source: str
+    destination: str
+    replacements: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass
+class Report:
+    created: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Install:
+    """Everything an installation step needs."""
+
+    target: Path
+    options: argparse.Namespace
+    python: tuple[str, ...]
+    report: Report
+
+
+# ---------- interpreter ----------
+
+
+def interpreter_candidates() -> list[tuple[str, ...]]:
+    if os.name == "nt":
+        return [("python",), ("py", "-3"), ("python3",)]
+    return [("python3",), ("python",)]
+
+
+def works(candidate: tuple[str, ...]) -> bool:
+    if shutil.which(candidate[0]) is None:
+        return False
+    try:
+        result = subprocess.run([*candidate, "-c", VERSION_CHECK], capture_output=True, timeout=30, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+def detect_python(requested: str | None) -> tuple[str, ...] | None:
+    candidates = [tuple(requested.split())] if requested else interpreter_candidates()
+    return next((candidate for candidate in candidates if works(candidate)), None)
+
+
+# ---------- plan ----------
+
+
+def agent_copies(options: argparse.Namespace) -> list[Copy]:
+    if options.team == "compact":
+        names = ("bdd", "reviewer", "developer")
+        return [Copy(f"agents/{name}.md", f".claude/agents/{name}.md") for name in names]
+    copies = [Copy(f"agents/{name}.md", f".claude/agents/{name}.md") for name in ("spec-critic", "bdd", "reviewer")]
+    for name in options.backend or ["backend"]:
+        copies.append(Copy("agents/backend.md", f".claude/agents/{name}.md", (("name: backend", f"name: {name}"),)))
+    for surface in options.frontend or []:
+        copies.append(Copy("agents/frontend.md", f".claude/agents/frontend-{surface}.md", (("{{SURFACE}}", surface),)))
+    return copies
+
+
+def plan(options: argparse.Namespace) -> list[Copy]:
+    copies = agent_copies(options)
+    copies += [
+        Copy("CLAUDE.md", "CLAUDE.md"),
+        Copy("spec/README.md", "docs/spec/README.md"),
+        Copy("ci/ci.yml", ".github/workflows/ci.yml"),
+        Copy("perf/budgets.json", "perf/budgets.json"),
+    ]
+    copies += [Copy(f"hooks/{name}", f".claude/hooks/{name}") for name in HOOK_FILES]
+    copies += [Copy(*LINT_FILES[stack]) for stack in options.lint or []]
+    return copies
+
+
+# ---------- writing ----------
+
+
+def common_replacements(install: Install) -> tuple[tuple[str, str], ...]:
+    return (("{{SKILL_DIR}}", SKILL_DIR.as_posix()), ("{{PYTHON}}", " ".join(install.python)))
+
+
+def write_new(install: Install, destination: str, content: str) -> None:
+    path = install.target / destination
+    if path.exists() and not install.options.force:
+        install.report.skipped.append(destination)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8", newline="\n")
+    install.report.created.append(destination)
+
+
+def install_copy(install: Install, copy: Copy) -> None:
+    content = (TEMPLATES / copy.source).read_text(encoding="utf-8")
+    for old, new in copy.replacements + common_replacements(install):
+        content = content.replace(old, new)
+    write_new(install, copy.destination, content)
+
+
+def registry_content(options: argparse.Namespace) -> str:
+    registry = json.loads((TEMPLATES / "assignments.json").read_text(encoding="utf-8"))
+    policy = registry.setdefault("policy", {})
+    policy["team"] = options.team
+    if options.team == "compact":
+        policy["readonly_agents"] = ["reviewer"]
+        policy["role_write_roots"] = {"reviewer": ["docs/reviews/code/**", "docs/reviews/spec/**"]}
+    return json.dumps(registry, indent=2, ensure_ascii=False) + "\n"
+
+
+def hook_settings(python: tuple[str, ...]) -> dict:
+    settings = json.loads((TEMPLATES / "hooks/settings.json").read_text(encoding="utf-8"))
+    for groups in settings["hooks"].values():
+        for handler in (h for group in groups for h in group["hooks"]):
+            handler["command"] = python[0]
+            handler["args"] = [*python[1:], *handler["args"]]
+    return settings
+
+
+def merge_hooks(existing: dict, ours: dict) -> dict:
+    """Add our hook groups to an existing settings file, skipping scripts already wired."""
+    present = json.dumps(existing.get("hooks", {}))
+    hooks = existing.setdefault("hooks", {})
+    for event, groups in ours["hooks"].items():
+        new_groups = [g for g in groups if g["hooks"][0]["args"][-1] not in present]
+        hooks.setdefault(event, []).extend(new_groups)
+    existing.setdefault("$schema", ours["$schema"])
+    deny = existing.setdefault("permissions", {}).setdefault("deny", [])
+    deny.extend(rule for rule in ours["permissions"]["deny"] if rule not in deny)
+    return existing
+
+
+def install_settings(install: Install) -> None:
+    path = install.target / ".claude/settings.json"
+    ours = hook_settings(install.python)
+    if path.exists():
+        merged = merge_hooks(json.loads(path.read_text(encoding="utf-8")), ours)
+        install.report.notes.append(".claude/settings.json existed: hooks merged into it")
+    else:
+        merged = ours
+        install.report.created.append(".claude/settings.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def install_gitignore(install: Install) -> None:
+    path = install.target / ".gitignore"
+    current = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    template = (TEMPLATES / "gitignore").read_text(encoding="utf-8").splitlines()
+    missing = [line for line in template if line and not line.startswith("#") and line not in current]
+    if not missing:
+        return
+    header = ["", "# dev-orchestration"] if current else []
+    path.write_text("\n".join([*current, *header, *missing]) + "\n", encoding="utf-8", newline="\n")
+    install.report.created.append(".gitignore (merged)" if current else ".gitignore")
+
+
+def install_folders(install: Install) -> None:
+    for folder in KEPT_FOLDERS:
+        keep = install.target / folder / ".gitkeep"
+        if not any(keep.parent.glob("*")):
+            keep.parent.mkdir(parents=True, exist_ok=True)
+            keep.write_text("", encoding="utf-8")
+            install.report.created.append(f"{folder}/")
+
+
+# ---------- checks ----------
+
+
+def run_in_project(install: Install, *args: str) -> subprocess.CompletedProcess:
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(install.target))
+    return subprocess.run(
+        [*install.python, *args], cwd=install.target, env=env, capture_output=True, text=True, check=False
+    )
+
+
+def ensure_git(install: Install) -> bool:
+    inside = subprocess.run(["git", "-C", str(install.target), "rev-parse"], capture_output=True, check=False)
+    if inside.returncode == 0:
+        return True
+    if not install.options.git_init:
+        install.report.problems.append("not a git repository: run with --git-init, or `git init -b main` first")
+        return False
+    subprocess.run(["git", "init", "-q", "-b", "main", str(install.target)], check=True)
+    install.report.notes.append("git repository initialized on branch main")
+    return True
+
+
+def finish(install: Install) -> None:
+    render = run_in_project(install, ".claude/hooks/registry_tool.py", "render")
+    if render.returncode != 0:
+        install.report.problems.append(f"registry render failed: {render.stderr.strip()}")
+    if install.options.skip_tests:
+        install.report.notes.append("hook tests skipped (--skip-tests)")
+        return
+    tests = run_in_project(install, "-m", "unittest", "discover", "-s", ".claude/hooks/tests")
+    if tests.returncode != 0:
+        install.report.problems.append(f"hook tests failed:\n{tests.stderr[-3000:]}")
+        return
+    install.report.notes.append("hook tests: all green")
+
+
+def remaining_placeholders(install: Install) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    for destination in install.report.created:
+        path = install.target / destination
+        if path.is_file() and path.suffix in {".md", ".json", ".yml", ".yaml"}:
+            names = sorted(set(PLACEHOLDER.findall(path.read_text(encoding="utf-8"))))
+            if names:
+                found[destination] = names
+    return found
+
+
+def print_report(install: Install) -> None:
+    report = install.report
+    print(f"[bootstrap] project: {install.target}")
+    print(f"[bootstrap] team: {install.options.team}; hook interpreter: {' '.join(install.python)}")
+    print(f"[bootstrap] created ({len(report.created)}): " + ", ".join(report.created))
+    if report.skipped:
+        print(f"[bootstrap] kept existing ({len(report.skipped)}): " + ", ".join(report.skipped))
+    for note in report.notes:
+        print(f"[bootstrap] {note}")
+    for destination, names in remaining_placeholders(install).items():
+        print(f"[bootstrap] to fill in {destination}: {' '.join(names)}")
+    for problem in report.problems:
+        print(f"[bootstrap] PROBLEM: {problem}", file=sys.stderr)
+
+
+# ---------- main ----------
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("target", type=Path)
+    parser.add_argument("--team", choices=("full", "compact"), default="full")
+    parser.add_argument("--backend", action="append", help="backend agent name (full team; default: backend)")
+    parser.add_argument("--frontend", action="append", help="frontend surface, e.g. web or mobile (full team)")
+    parser.add_argument("--lint", action="append", choices=sorted(LINT_FILES))
+    parser.add_argument("--python", help='interpreter command for hooks, e.g. "py -3" (default: auto-detect)')
+    parser.add_argument("--git-init", action="store_true", help="initialize a git repository if needed")
+    parser.add_argument("--force", action="store_true", help="overwrite existing files")
+    parser.add_argument("--skip-tests", action="store_true")
+    return parser.parse_args(argv)
+
+
+def install_all(install: Install) -> None:
+    for copy in plan(install.options):
+        install_copy(install, copy)
+    write_new(install, "docs/agents/assignments.json", registry_content(install.options))
+    install_settings(install)
+    install_gitignore(install)
+    install_folders(install)
+    finish(install)
+
+
+def main(argv: list[str]) -> int:
+    options = parse_args(argv)
+    python = detect_python(options.python)
+    if python is None:
+        print("[bootstrap] no working Python 3.10+ found (tried python, py -3, python3); use --python", file=sys.stderr)
+        return 1
+    options.target.mkdir(parents=True, exist_ok=True)
+    install = Install(options.target.resolve(), options, python, Report())
+    if ensure_git(install):
+        install_all(install)
+    print_report(install)
+    return 1 if install.report.problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

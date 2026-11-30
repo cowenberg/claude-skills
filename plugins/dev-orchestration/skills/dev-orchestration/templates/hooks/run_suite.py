@@ -6,6 +6,7 @@ Usage: python .claude/hooks/run_suite.py <suite>|all
 Suites: lint, unit, acceptance, differential, perf (and any the project adds).
 "all" runs every suite in the order of SUITE_ORDER, then the others.
 Each suite is a list of commands (lists of strings) run from the project root.
+"{python}" in a command is the interpreter running this script.
 A suite with no command fails: an unconfigured check is a gap, not a pass.
 The same entry point is used locally, by the orchestrator after each
 integration, and by CI.
@@ -14,7 +15,6 @@ integration, and by CI.
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -31,12 +31,12 @@ def load_suites(root: Path) -> dict[str, list[list[str]]]:
 
 
 def run_command(command: list[str], root: Path) -> bool:
-    executable = shutil.which(command[0])
-    if executable is None:
+    resolved = reg.resolve_command(command)
+    if resolved is None:
         print(f"[suite] '{command[0]}' is not installed or not on PATH", file=sys.stderr)
         return False
     print(f"[suite] $ {' '.join(command)}", flush=True)
-    return subprocess.run([executable, *command[1:]], cwd=root, check=False).returncode == 0
+    return subprocess.run(resolved, cwd=root, check=False).returncode == 0
 
 
 def run_suite(name: str, suites: dict, root: Path) -> bool:

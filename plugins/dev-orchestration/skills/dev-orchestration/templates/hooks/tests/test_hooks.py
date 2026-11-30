@@ -290,6 +290,114 @@ class RegistryToolTest(ProjectTestCase):
         self.assertNotIn("src/api/list.py", result.stderr)
 
 
+class RegistryWriteCommandsTest(ProjectTestCase):
+    def tool(self, *args: str) -> HookResult:
+        return self.run_script("registry_tool.py", {}, *args)
+
+    def registry(self) -> dict:
+        return reg.load_registry(self.root)
+
+    def add(self, *extra: str) -> HookResult:
+        base = ("add", "--title", "Web list screen", "--agent", "frontend-web", "--model", "sonnet")
+        return self.tool(*base, "--rationale", "routine UI", "--circuit", "full", *extra)
+
+    def test_add_creates_a_planned_task_with_a_branch(self) -> None:
+        result = self.add("--path", "src/web/**")
+        self.assertEqual(result.code, 0, result.stderr)
+        task = self.registry()["tasks"][-1]
+        self.assertEqual((task["id"], task["status"], task["branch"]), ("T2", "planned", "task/T2-web-list-screen"))
+        self.assertIn("| T2 |", (self.root / "docs/agents/assignments.md").read_text(encoding="utf-8"))
+
+    def test_read_only_agent_tasks_have_no_branch(self) -> None:
+        result = self.tool(
+            "add", "--title", "Review T2", "--agent", "reviewer", "--model", "opus",
+            "--rationale", "sensitive", "--circuit", "full", "--path", "docs/reviews/code/T2.md",
+        )  # fmt: skip
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertNotIn("branch", self.registry()["tasks"][-1])
+
+    def test_start_refuses_an_overlap(self) -> None:
+        self.add("--path", "src/api/web/**")
+        result = self.tool("start", "T2")
+        self.assertEqual(result.code, 1)
+        self.assertIn("overlaps T1", result.stderr)
+        self.assertEqual(self.registry()["tasks"][-1]["status"], "planned")
+
+    def test_start_then_status_with_report(self) -> None:
+        self.add("--path", "src/web/**")
+        self.assertEqual(self.tool("start", "T2").code, 0)
+        result = self.tool("status", "T2", "in_review", "--report", "docs/reviews/code/T2.md")
+        self.assertEqual(result.code, 0, result.stderr)
+        task = self.registry()["tasks"][-1]
+        self.assertEqual((task["status"], task["reports"]), ("in_review", ["docs/reviews/code/T2.md"]))
+
+    def test_unknown_status_is_refused(self) -> None:
+        self.assertEqual(self.tool("status", "T1", "finished").code, 1)
+
+    def test_registry_ref_is_read_only(self) -> None:
+        self.assertEqual(self.tool("--registry-ref", "main", "start", "T1").code, 2)
+
+
+class AgentMemoryTest(ScopeGuardTest):
+    def test_agent_may_write_its_own_memory_only(self) -> None:
+        self.assert_allowed(".claude/agent-memory/reviewer/recurring.md", "reviewer")
+        self.assert_blocked(".claude/agent-memory/backend/notes.md", "reviewer", "belongs to the orchestrator")
+
+
+class PostBashScopeTest(ProjectTestCase):
+    def after_bash(self, agent: str | None) -> HookResult:
+        event = {"hook_event_name": "PostToolUse", "tool_name": "Bash", "cwd": str(self.root)}
+        if agent:
+            event["agent_type"] = agent
+        return self.run_script("post_bash_scope.py", event)
+
+    def create(self, rel_path: str) -> None:
+        path = self.root / rel_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x\n", encoding="utf-8")
+
+    def test_in_scope_changes_pass(self) -> None:
+        self.create("src/api/list.py")
+        self.assertEqual(self.after_bash("backend").code, 0)
+
+    def test_out_of_scope_file_created_by_the_shell_is_reported(self) -> None:
+        self.create("src/api/list.py")
+        self.create("src/web/generated.ts")
+        result = self.after_bash("backend")
+        self.assertEqual(result.code, 2)
+        self.assertIn("src/web/generated.ts", result.stderr)
+        self.assertNotIn("src/api/list.py", result.stderr)
+
+    def test_committed_out_of_scope_change_is_reported(self) -> None:
+        (self.root / "README.md").write_text("changed\n", encoding="utf-8")
+        git(self.root, "commit", "-q", "-am", "touch readme")
+        self.assertIn("README.md", self.after_bash("backend").stderr)
+
+    def test_gitignored_files_are_ignored(self) -> None:
+        (self.root / ".gitignore").write_text("cache/\n", encoding="utf-8")
+        git(self.root, "add", ".gitignore")
+        git(self.root, "commit", "-q", "-m", "ignore", "--no-verify")
+        git(self.root, "switch", "-q", "main")
+        git(self.root, "merge", "-q", "task/T1")
+        git(self.root, "switch", "-q", "task/T1")
+        self.create("cache/blob.bin")
+        self.assertEqual(self.after_bash("backend").code, 0)
+
+    def test_main_session_is_not_checked(self) -> None:
+        self.create("src/web/generated.ts")
+        self.assertEqual(self.after_bash(None).code, 0)
+
+
+class PythonPlaceholderTest(unittest.TestCase):
+    def test_placeholder_becomes_the_running_interpreter(self) -> None:
+        resolved = reg.resolve_command(["{python}", "-c", "pass"])
+        self.assertIsNotNone(resolved)
+        self.assertEqual(Path(resolved[0]).resolve(), Path(sys.executable).resolve())
+
+    def test_missing_executable(self) -> None:
+        self.assertIsNone(reg.resolve_command(["definitely-not-an-installed-tool"]))
+
+
 class BudgetTest(unittest.TestCase):
     def test_budgets(self) -> None:
         budgets = [

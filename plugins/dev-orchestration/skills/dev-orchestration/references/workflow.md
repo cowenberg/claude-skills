@@ -47,22 +47,24 @@ One agent, light model → quick review → lint and full suite. **Never without
 ## Launching an agent
 
 1. Write the brief from [../templates/task-brief.md](../templates/task-brief.md): self-contained, citing only the useful spec files and scenarios.
-2. Add the task to `docs/agents/assignments.json` with status `in_progress`, its `branch` (`task/<id>-<slug>`) and `write_paths`.
-3. Run `python .claude/hooks/registry_tool.py can-start <id>` (refuses overlap with reserving tasks), then `render`.
+2. Register it — never edit the JSON by hand (`<python>` is the interpreter recorded in `CLAUDE.md`):
+   `<python> .claude/hooks/registry_tool.py add --title "…" --agent <name> --model <alias> --effort <level> --rationale "…" --circuit full --kind implementation --path "src/api/**" --spec docs/spec/<domain>.md --scenario features/<file>.feature`
+   (branch `task/<id>-<slug>` by default; `--no-branch` for reviews run in the main checkout).
+3. `<python> .claude/hooks/registry_tool.py start <id>` — refuses any overlap with reserving tasks, sets `in_progress`, re-renders the view.
 4. **Commit the registry, spec and contract on the main branch**: worktrees created by `isolation: worktree` branch from the default branch, and CI reads the registry from it.
 5. Launch the subagent by its type. Do not pass a `name` on the Agent call for isolated agents (with agent teams enabled, a named call becomes a teammate running in the main checkout). Override `model` when the task needs a different tier.
 6. The agent's first action in its worktree is `git switch -c <branch>` (or `git switch <branch>` for rework; first make sure no other worktree holds that branch: `git worktree list`).
-7. When the agent reports, set the task to `in_review` and launch the reviewer (and the bdd check) with their own registry tasks.
-8. Blocking finding → `changes_requested`, relaunch the author with the review report as input.
+7. When the agent reports, `registry_tool.py status <id> in_review`, then launch the reviewer (and the bdd check) with their own registry tasks.
+8. Blocking finding → `registry_tool.py status <id> changes_requested --report docs/reviews/code/<id>.md`, relaunch the author with the review report as input.
 
 ## Integration
 
 One branch at a time, only after reviewer approval and bdd conformance:
 
-1. `python .claude/hooks/registry_tool.py check-branch --task <id> --branch <branch> --base main`
+1. `<python> .claude/hooks/registry_tool.py check-branch --task <id> --branch <branch> --base main`
 2. Merge into the main branch (`git merge --no-ff <branch>`); resolve only small integration conflicts yourself, otherwise send the task back.
-3. `python .claude/hooks/run_suite.py all` — must be green. If not, revert the merge and send the task back.
-4. Set the task `done`, render the registry, commit, remove the worktree (`git worktree remove`) once the branch is merged.
+3. `<python> .claude/hooks/run_suite.py all` — must be green. If not, revert the merge and send the task back.
+4. `registry_tool.py status <id> done`, commit, remove the worktree (`git worktree remove`) once the branch is merged.
 5. After the last task of a step, write the test version note in `docs/releases/`.
 
 ## Risks first

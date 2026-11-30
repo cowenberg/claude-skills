@@ -2,6 +2,7 @@
 
 ## Contents
 - [Base rule](#base-rule)
+- [Team size](#team-size)
 - [Orchestrator](#orchestrator-main-session)
 - [Spec-critic](#spec-critic)
 - [BDD](#bdd)
@@ -21,6 +22,20 @@ Non-negotiable: **each agent keeps strictly to its role and to the files of its 
 - Examples: a backend agent makes no interface decision; a frontend agent does not modify the API; the bdd agent does not fix code; the reviewer fixes nothing; no implementation agent modifies BDD scenarios.
 
 Hooks enforce the write rules ([conflicts-and-enforcement.md](conflicts-and-enforcement.md)); the role rules beyond file paths rely on the agent definitions and on review.
+
+## Team size
+
+Chosen with the user at bootstrap (`bootstrap.py --team`) and recorded in the registry policy (`team`).
+
+| | Full team | Compact team |
+|---|---|---|
+| Agents | spec-critic, bdd, reviewer, `backend[-<module>]`, `frontend-<surface>` | `developer`, bdd, reviewer |
+| Fits | several surfaces or modules worth parallelizing, sensitive domain, long-lived product | one person's project, small app, tight deadline, prototype heading to a v0 |
+| Spec review | spec-critic | reviewer (most capable model), same checklist, report in `docs/reviews/spec/` |
+| Parallelism | one branch per module/surface | mostly sequential: one developer task at a time, bdd in parallel |
+| Token cost | high: every subagent starts cold | much lower |
+
+Everything else is identical: circuits, registry, hooks, definition of done. Switch from compact to full when a second surface or module would gain from parallel work: add the agents with the bootstrap (`--team full --backend … --frontend …`; existing files are kept), update `policy.team`, and record a `tech-` decision.
 
 ## Orchestrator (main session)
 
@@ -71,6 +86,7 @@ Read-only; writes only its report in `docs/reviews/code/` ([../templates/code-re
   - compliance with the contract, the task's scope and the language rules;
   - for an interface: Krug's principles and basic accessibility.
 - A blocking finding sends the task back to its author, then a new review.
+- Keeps a **project memory** (`memory: project`, in `.claude/agent-memory/reviewer/`, committed): the recurring problems of this project and the conventions learned. It reads it before each review, updates it after, and flags to the orchestrator any pattern seen three times or more — the orchestrator then adjusts an agent definition, a hook or `CLAUDE.md` (continuous improvement).
 
 ## Frontend
 
@@ -79,6 +95,10 @@ One or more, per surface (mobile app, web…), named `frontend-<surface>`. Each 
 - Interface and user experience following Steve Krug's *Don't Make Me Think*: self-explanatory screens, respected conventions, clear visual hierarchy, obviously clickable elements, needless words removed, pages scannable at a glance, errors prevented and explained simply.
 - Each delivered screen gets a short usability review in `docs/ux/` ([../templates/usability-review.md](../templates/usability-review.md)): main task, what a hurried user understands in 5 seconds, frictions found.
 - Consumes the API exactly as the contract defines it; reviews (without modifying) the contract proposals that concern it.
+
+## Developer (compact team)
+
+The single implementation agent of a compact team: backend, frontend and data, with the rules of both sections above and below (Krug and usability reviews for screens; security, invariants and performance for the backend). One developer task at a time.
 
 ## Backend
 

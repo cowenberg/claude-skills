@@ -1,7 +1,7 @@
 ---
 name: frontend-{{SURFACE}}
 description: Frontend implementation agent for the {{SURFACE}} interface — screens and user experience following Steve Krug's "Don't Make Me Think". Consumes the API exactly as the contract defines it; writes code, unit tests and usability reviews only inside its task's write paths; never changes the API or scenarios.
-tools: Read, Grep, Glob, Edit, Write, Bash
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: sonnet
 isolation: worktree
 color: cyan
