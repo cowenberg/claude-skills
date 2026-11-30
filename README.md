@@ -16,9 +16,31 @@ My skills for Claude, published as a Claude Code plugin marketplace.
 /plugin install liens-achat-europe@claude-skills
 /plugin install dev-orchestration@claude-skills
 ```
-Update: `/plugin marketplace update claude-skills`.
 
-**claude.ai / Claude app**: zip the `plugins/<plugin>/skills/<skill>` folder and add it under Settings → Capabilities → Skills.
+## Updating (Claude Code)
+Refreshing the marketplace only fetches the latest plugin list and versions; installed plugins are updated separately.
+
+**From a terminal**
+```
+claude plugin marketplace update claude-skills
+claude plugin update bambu-3mf-projet@claude-skills
+claude plugin update liens-achat-europe@claude-skills
+claude plugin update dev-orchestration@claude-skills
+```
+Update only the plugins you installed. `claude plugin list` shows them with their versions.
+
+**Inside a Claude Code session**
+```
+/plugin marketplace update claude-skills
+```
+Then, to update the installed plugins: run `/plugin`, open the **Marketplaces** tab, select `claude-skills` and choose **Update marketplace** (this also updates the plugins installed from it). To update a single plugin, open the **Installed** tab, select the plugin and choose **Update now**.
+
+**Applying the update**: run `/reload-plugins` in a running session, or start a new session.
+
+**Automatic updates**: off by default for third-party marketplaces such as this one. To turn them on, run `/plugin`, open the **Marketplaces** tab, select `claude-skills` and enable auto-update. Claude Code then checks for updates in the background during interactive sessions.
+
+## Installation (claude.ai / Claude app)
+Zip the `plugins/<plugin>/skills/<skill>` folder and add it under Settings → Capabilities → Skills. To update, replace the skill with a zip of the new version.
 
 ## License
 MIT, see [LICENSE](LICENSE).
