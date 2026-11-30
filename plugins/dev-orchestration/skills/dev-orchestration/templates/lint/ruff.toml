@@ -1,0 +1,48 @@
+# Ruff configuration with the Clean Code limits (references/clean-code.md).
+# To merge into pyproject.toml, prefix the tables with "tool.ruff" ([tool.ruff], [tool.ruff.lint]...).
+# Verify the rule codes and options against the installed ruff version on a sample that should fail.
+# Checked with ruff 0.17.6: PLR0913/PLR0917 flag 4 parameters and do not count `self`; PLR1702 flags a 4th level.
+
+line-length = 120
+target-version = "py312"
+
+[lint]
+preview = true
+explicit-preview-rules = true   # preview applies only to the preview rules selected by full code below
+select = [
+  "E", "F", "W",     # pycodestyle, pyflakes
+  "I",               # isort
+  "N",               # naming
+  "B",               # bugbear
+  "UP",              # pyupgrade
+  "SIM",             # simplify
+  "C90",             # mccabe complexity
+  "RET",             # return statements
+  "PL",              # pylint family (includes PLR0913)
+  "PLR0917",         # too many positional arguments (preview)
+  "PLR1702",         # too many nested blocks (preview)
+  "RUF",
+]
+ignore = [
+  "PLR2004",         # magic values in comparisons: too noisy in tests; reviewer judges
+]
+
+[lint.pylint]
+max-args = 3
+max-positional-args = 3
+max-nested-blocks = 3
+max-branches = 10
+max-returns = 6        # guard clauses and early returns are encouraged
+max-statements = 30
+
+[lint.mccabe]
+max-complexity = 8
+
+[lint.per-file-ignores]
+# Data structures (dataclasses, validation models) are exempt from the parameter limit for their constructor:
+# they are built with named fields, so ruff does not flag them. Framework entry points that cannot avoid
+# more parameters get an inline "# noqa: PLR0913 - <reason>" instead of a file-wide ignore.
+"spikes/**" = ["ALL"]
+
+[format]
+quote-style = "double"

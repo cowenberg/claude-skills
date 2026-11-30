@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "policy": {
+    "main_branch": "main",
+    "model_tiers": {
+      "most_capable": "opus",
+      "intermediate": "sonnet",
+      "light": "haiku"
+    }
+  },
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Set up the BDD framework and the differential harness",
+      "agent": "bdd",
+      "model": "sonnet",
+      "effort": "medium",
+      "model_rationale": "routine tooling setup",
+      "circuit": "express",
+      "kind": "tooling",
+      "branch": "task/T1-bdd-setup",
+      "write_paths": ["features/**", "tests/acceptance/**", "tests/differential/**"],
+      "status": "planned",
+      "depends_on": [],
+      "spec": ["docs/spec/README.md"],
+      "scenarios": [],
+      "reports": [],
+      "notes": "Example task: replace with the project's own."
+    }
+  ]
+}

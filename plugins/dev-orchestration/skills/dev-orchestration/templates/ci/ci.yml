@@ -1,0 +1,90 @@
+# Continuous integration — last line of defense before merging into the main branch.
+# Every quality job calls the same entry point as local runs: .claude/hooks/run_suite.py <suite>.
+# Bootstrap: add the stack setup steps marked STACK SETUP (pick, adapt, delete the others),
+# and check the current major versions of the actions used.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    name: Task scope and registry
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The registry is read from the base branch so that a branch cannot widen its own scope.
+      - name: Validate the registry
+        run: python .claude/hooks/registry_tool.py --registry-ref origin/${{ github.base_ref }} validate
+      - name: Check that every changed file is inside the task's write paths
+        run: >
+          python .claude/hooks/registry_tool.py --registry-ref origin/${{ github.base_ref }}
+          check-branch --base origin/${{ github.base_ref }} --branch HEAD
+          --branch-name "${{ github.head_ref }}"
+      - name: Generated registry view is up to date
+        run: python .claude/hooks/registry_tool.py render --check
+
+  hooks:
+    name: Hook tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: git config --global user.email ci@example.com && git config --global user.name CI
+      - run: python .claude/hooks/run_suite.py hooks
+
+  quality:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [lint, unit, acceptance, differential, perf]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # ---- STACK SETUP (examples) ----
+      # Python:
+      # - run: pip install -r requirements-dev.txt
+      # Node / TypeScript:
+      # - uses: actions/setup-node@v4
+      #   with: { node-version: "22", cache: npm }
+      # - run: npm ci
+      # - run: npx playwright install --with-deps   # web end-to-end only
+      # Flutter:
+      # - uses: subosito/flutter-action@v2
+      #   with: { channel: stable }
+      # - run: flutter pub get
+      # Services the acceptance/differential/perf suites need (database…): declare them under `services:`.
+      # ---------------------------------
+
+      - name: Run suite
+        run: python .claude/hooks/run_suite.py ${{ matrix.suite }}
+      - name: Keep performance measurements
+        if: matrix.suite == 'perf' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-measurements
+          path: perf/measurements.json
+          if-no-files-found: ignore

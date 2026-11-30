@@ -1,0 +1,38 @@
+# Dart / Flutter analysis options (references/clean-code.md).
+# The Dart linter has no built-in rule for the parameter count or the nesting depth.
+# Options: DCM (dcm.dev; rules number-of-parameters and maximum-nesting-level) is a paid tool,
+# so ask the user before adding it; otherwise the reviewer checks both limits.
+# Use package:flutter_lints for Flutter apps, package:lints for pure Dart.
+
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    missing_required_param: error
+    missing_return: error
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - spikes/**
+
+linter:
+  rules:
+    - always_declare_return_types
+    - avoid_positional_boolean_parameters
+    - prefer_final_locals
+    - prefer_const_constructors
+    - require_trailing_commas
+    - unawaited_futures
+    - avoid_dynamic_calls
+
+# With DCM, if the user agrees:
+# dart_code_metrics:
+#   rules:
+#     - number-of-parameters:
+#         max-parameters: 3
+#     - maximum-nesting-level:
+#         max-nesting-level: 3

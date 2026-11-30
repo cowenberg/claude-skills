@@ -11,6 +11,11 @@
       "name": "liens-achat-europe",
       "source": "./plugins/liens-achat-europe",
       "description": "Verified shopping links to trustworthy European shops (Amazon's European storefronts included) that deliver to the user's country."
+    },
+    {
+      "name": "dev-orchestration",
+      "source": "./plugins/dev-orchestration",
+      "description": "[Work in progress] Software development as a team of specialized subagents coordinated by the main session, with quality rules enforced by hooks and CI."
     }
   ]
 }

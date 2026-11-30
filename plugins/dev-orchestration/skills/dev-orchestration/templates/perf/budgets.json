@@ -1,0 +1,9 @@
+{
+  "_doc": "Performance budgets agreed with the user. Checked by .claude/hooks/check_budgets.py against perf/measurements.json written by the project's measurement scripts. Use 'max' for costs, 'min' for throughput. Replace the examples.",
+  "budgets": [
+    {"metric": "api.main_list.p95_ms", "max": 200, "description": "p95 response time of the main list route on the seeded dataset"},
+    {"metric": "api.main_list.queries", "max": 3, "description": "database queries per call, independent of the number of items"},
+    {"metric": "web.home.js_kb", "max": 150, "description": "JavaScript transferred on the home page, compressed"},
+    {"metric": "mobile.cold_start_ms", "max": 1500, "description": "cold start to first interactive screen on the reference device"}
+  ]
+}

@@ -1,0 +1,34 @@
+# SwiftLint configuration with the Clean Code limits (references/clean-code.md).
+# SwiftLint has no control-flow nesting rule (`nesting` is about nested types and functions):
+# the reviewer checks the three-level nesting limit. Verify option names against the installed version.
+
+excluded:
+  - Pods
+  - .build
+  - spikes
+
+opt_in_rules:
+  - empty_count
+  - first_where
+  - closure_body_length
+
+function_parameter_count:
+  warning: 3
+  error: 3
+  ignores_default_parameters: false
+
+cyclomatic_complexity:
+  warning: 8
+  error: 10
+
+function_body_length:
+  warning: 40
+  error: 60
+
+nesting:
+  type_level: 1
+  function_level: 2
+
+closure_body_length:
+  warning: 20
+  error: 40
