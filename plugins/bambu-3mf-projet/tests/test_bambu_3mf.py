@@ -4,7 +4,7 @@
 
 The Bambu Studio slicing test runs only when Bambu Studio is installed (or BAMBU_STUDIO is set).
 """
-import importlib.util, json, os, re, struct, subprocess, sys, tempfile, unittest, zipfile
+import importlib.util, json, os, re, shutil, struct, subprocess, sys, tempfile, unittest, zipfile
 import xml.dom.minidom
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,6 +61,10 @@ class Bambu3mfTest(unittest.TestCase):
         write_binary_stl(cls.path("big.stl"), box(0, 0, 0, 300, 300, 300))
         write_binary_stl(cls.path("tee.stl"), box(8, 8, 0, 12, 12, 20) + box(0, 0, 20, 20, 20, 25))
         write_binary_stl(cls.path("tiny.stl"), box(0, 0, 0, 0.5, 0.5, 0.5))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
 
     @classmethod
     def path(cls, name):
