@@ -9,6 +9,12 @@ description: "Whenever Claude recommends a product to buy (hardware, part, acces
 
 Apply this every time you recommend a product to buy, even if the user did not explicitly ask where to buy it. Write your answer in the user's language.
 
+**When not to apply it**: skip the shop search, and just answer, when:
+- the user turns it off for the answer or the conversation ("no links", "just your opinion", "pas de liens", "sans liens"…) or in their instructions ("liens-achat-europe: off");
+- the product is only mentioned, with no buying intent (explaining how something works, comparing technologies, talking about something the user already owns).
+
+In the second case, you may end with one line offering to find shops ("Want me to find where to buy it?"). If unsure whether the user wants to buy, ask that one line instead of running the full search.
+
 Reference files, read when needed:
 - `references/amazon.md`: Amazon's European storefronts and how to check them.
 - `references/trust-check.md`: how to accept or reject a small or unknown shop.
@@ -23,6 +29,10 @@ The user can set these in the conversation or in their instructions (e.g. a CLAU
 | Delivery country | Taken from the context, otherwise asked (section 2) | "I live in Belgium" |
 | Number of links | 5 (section 4) | "always give me 10 offers" |
 | Bundle mode | **Off** | "bundle my order", "group the shipping", "liens-achat-europe: bundle mode on" |
+| Refurbished / used | **Off** | "include refurbished", "second-hand is fine", "liens-achat-europe: refurbished on" |
+| Skill on/off | On | "no links", "liens-achat-europe: off" (see above) |
+
+**Refurbished / used** (only when turned on): after the new-item table, add a short second table, same columns plus **Condition** and **Warranty**, with up to 3 refurbished or used offers for the same reference from trustworthy sellers: the brand's official refurbished store, Amazon's own used/renewed offers sold by Amazon (e.g. "Amazon Resale", "Renewed"), retailer second-chance offers (e.g. Coolblue "Second Chance"), or refurbishment marketplaces with a seller warranty (e.g. Back Market, Refurbed). Give the condition grade and the warranty length as shown on the page (in the EU, refurbished items sold by a business usually carry at least a 1-year legal guarantee; say what the page states). The same rules apply: product page, in stock, delivers to the user's country, trust check for unknown sellers. Do not mix these offers into the new-item table. When the option is off, do not search for them; if you happen to see a refurbished offer much cheaper than the cheapest new one (about 25 % or more), mention it in one line under the table.
 
 **Bundle mode** (only when turned on): when you recommend several products in one answer, after the tables, look for shops that sell several of them and compare the cheapest single order(s) against buying each item at its cheapest shop, counting one shipping cost per shop and free-shipping thresholds. Give the best combination as a short summary: "Shop A for items 1 and 2 (€84.50 incl. free shipping) + Shop B for item 3 (€19.90 + €4.95) = €109.35, vs €116.20 bought separately." With a single product, mention only a free-shipping threshold that is within about 20 % of the item price. When bundle mode is off, do not do this; at most mention once that it exists if shipping is a large part of the total.
 
@@ -77,7 +87,7 @@ In the browser:
 ## 6. Method
 
 1. Search for the exact reference (section 3) with web search, querying several shops separately. Use a more thorough search mode when price and stock matter. To find small shops too: search in the delivery country's language with buying words ("kopen", "acheter", "kaufen", "comprar", "acquistare"…) plus the model; check price comparison sites and the brand's "where to buy" page; then link to the shop's own product page.
-2. Only give URLs found in search results or opened pages: **never invent or reconstruct a link**.
+2. Only give URLs found in search results or opened pages: **never invent or reconstruct a link**. **Give clean links**: remove tracking and affiliate parameters from every URL (`utm_*`, `gclid`, `fbclid`, `ref`, `tag`, `aff`, `affiliate`, `partner`, `campaign`, `srsltid`, session IDs…), keeping only what is needed to open the right product and variant (e.g. `variant=`, `size=`, or a shop's variant code such as 3DJake's `sai=`). If unsure whether a parameter selects the variant, keep it. Never add an affiliate code.
 3. **Never trust prices or stock from search snippets or comparison sites**: they are often stale or wrong. Read them on the product page.
 4. **Check that each page is the right product**: the page title or heading names the recommended item and variant, not another model, a bundle or an accessory. A URL that redirects to a home page, category, search page or "product not found" is rejected. If a page is long and gets cut, check the price is plausible against the other shops.
 5. **Find the shipping cost to the delivery country** from the product page or the shop's shipping page for that country. Take the standard home delivery rate for one unit; note any free-shipping threshold. Many shops show shipping only at checkout: then write "not verified". Across a customs border, include import VAT/duties when the shop shows them, or flag them as not included.
@@ -98,5 +108,6 @@ Start with the exact reference searched (section 3). Then, for each product, a *
 - **Time-limited deals**: when the page shows a deadline ("Ends in 11 h", "until 20/12", "Deal of the day"), add it to the row (e.g. "deal, ends today 23:59") and say the price may go back up; give the usual price when shown.
 - Under the table, one line per notable point: cheapest total, fastest delivery, free-shipping thresholds, third-party sellers, customs, and for each independent shop the trust evidence found.
 - With bundle mode on, add the bundle summary (section 1) after the tables.
+- With refurbished / used on, add the second table (section 1) after the new-item table.
 
 End with one line on what was not verified, which shops were checked in the browser, and when prices were checked (e.g. "Prices, shipping and stock checked on 2026-11-30; Amazon and Coolblue checked in the browser; shipping to Belgium not confirmed for LDLC.").

@@ -11,7 +11,7 @@ Claude skill / Claude Code plugin: whenever Claude recommends a product to buy, 
 
 Amazon's European storefronts (.de, .fr, .it, .es, .nl, .com.be, .pl, .se, .ie, .co.uk) are always checked too: Claude compares them, keeps offers sold by Amazon that ship to your country, and uses at most 2 Amazon storefronts among the links.
 
-Links always point to the product page of the recommended item (never a home, category or search page), only for items shown in stock on that page, always come from a real search, never invented, with price, stock and what could not be verified. Results come as a **comparison table** sorted by total: price, shipping cost to your country, total, stock and delivery time. Before searching, Claude pins down the exact current reference (variant, part number) and checks whether the product is discontinued, in which case it looks for the successor. Time-limited deals are flagged with their deadline.
+Links always point to the product page of the recommended item (never a home, category or search page), only for items shown in stock on that page, always come from a real search, never invented, with price, stock and what could not be verified. Links are clean: tracking and affiliate parameters are removed, and no affiliate code is ever added. Results come as a **comparison table** sorted by total: price, shipping cost to your country, total, stock and delivery time. Before searching, Claude pins down the exact current reference (variant, part number) and checks whether the product is discontinued, in which case it looks for the successor. Time-limited deals are flagged with their deadline.
 
 Claude gathers the information with web search and page fetching. It uses a browser only for major shops that block automated reading (such as Amazon) or when fewer than 3 offers could otherwise be verified, read only: it never adds to the basket or signs in, and never repeats the address or account details a signed-in browser may show.
 
@@ -47,8 +47,14 @@ Set them in the conversation or in your instructions:
 | Delivery country | from context, otherwise asked | `I live in Belgium` |
 | Number of links | 5 | `always give me 10 offers` |
 | Bundle mode | off | `liens-achat-europe: bundle mode on` |
+| Refurbished / used | off | `liens-achat-europe: refurbished on` |
+| Skill on/off | on | `no links` for one answer, or `liens-achat-europe: off` |
 
 **Bundle mode** groups several recommended products by shop to save shipping and reach free-shipping thresholds, and shows the cheapest combination.
+
+**Refurbished / used** adds a second table with up to 3 refurbished or used offers (brand refurbished stores, Amazon's own used offers, retailer second-chance offers, Back Market, Refurbed…), with condition and warranty.
+
+**Turning it off**: say "no links" or "just your opinion" and Claude answers without searching shops. It also skips the search when a product is only mentioned without buying intent, and offers in one line to find shops instead.
 
 ## License
 
