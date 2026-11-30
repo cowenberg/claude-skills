@@ -76,7 +76,7 @@ Every feature is cut into **small, easy tasks**, run **in parallel whenever poss
 4. **Commit the registry, spec and contract on the main branch**: worktrees created by `isolation: worktree` branch from the default branch, and CI reads the registry from it.
 5. Launch the subagent by its type. Do not pass a `name` on the Agent call for isolated agents (with agent teams enabled, a named call becomes a teammate running in the main checkout). Override `model` when the task needs a different tier.
 6. The agent's first action in its worktree is `git switch -c <branch>` (or `git switch <branch>` for rework; first make sure no other worktree holds that branch: `git worktree list`).
-7. When the agent reports, `registry_tool.py status <id> in_review`, then launch the reviewer (and the bdd check) with their own registry tasks.
+7. When the agent stops with `Task <id> — DONE`, the stop gate has already checked the task (committed, in scope, lint and unit tests green) and set it to `in_review`: launch the reviewer (and the bdd check) with their own registry tasks. The reviewer never spends a review on unfinished work. If it stops with `BLOCKED: <reason>`, answer the question or open the needed task, then relaunch it. If the gate let it go after 3 refusals, the task is `blocked` with the reasons in its notes: split it, rephrase it or choose a more capable model.
 8. Blocking finding → `registry_tool.py status <id> changes_requested --report docs/reviews/code/<id>.md`, relaunch the author with the review report as input.
 
 ## Integration

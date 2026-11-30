@@ -14,7 +14,6 @@ The main session and agents without an active task are not checked here.
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -39,9 +38,9 @@ def out_of_scope(event: dict, registry: dict) -> list[str]:
 
 def main() -> int:
     try:
-        event = json.load(sys.stdin)
+        event = reg.read_event()
         registry = reg.load_registry(reg.project_dir())
-    except (json.JSONDecodeError, reg.RegistryError):
+    except (ValueError, reg.RegistryError):
         return 0
     violations = out_of_scope(event, registry)
     if not violations:

@@ -15,7 +15,6 @@ Exit 0 allows the write. Exit 2 blocks it; stderr is shown to the agent.
 
 from __future__ import annotations
 
-import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -88,8 +87,8 @@ def evaluate(request: WriteRequest, registry: dict | None) -> str | None:
 
 def main() -> int:
     try:
-        event = json.load(sys.stdin)
-    except json.JSONDecodeError as error:
+        event = reg.read_event()
+    except ValueError as error:
         print(f"[scope-guard] invalid hook input: {error}", file=sys.stderr)
         return 2
     request = parse_request(event)

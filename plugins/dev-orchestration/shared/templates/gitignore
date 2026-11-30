@@ -5,6 +5,8 @@
 # Claude Code
 .claude/settings.local.json
 .claude/agent-memory-local/
+.claude/hooks/.state/
+docs/agents/assignments.json.lock
 
 # Secrets
 .env

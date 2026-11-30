@@ -115,7 +115,7 @@ One or more, per disjoint modules, named `backend` or `backend-<module>`. Each w
 
 ## Definition of done
 
-A task or request is done only when all hold:
+A task or request is done only when all hold (the first checks of each task are enforced by the stop gate when its agent hands back: everything committed, in scope, lint and unit tests green):
 
 - scenarios green and conformance confirmed by the bdd agent;
 - review approved (no blocking finding);

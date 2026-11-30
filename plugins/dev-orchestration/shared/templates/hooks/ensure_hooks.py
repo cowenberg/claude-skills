@@ -34,10 +34,16 @@ def handler(definition: dict) -> dict:
     return entry
 
 
+def wired_group(group: dict) -> dict:
+    wired = {"matcher": group["matcher"]} if "matcher" in group else {}
+    wired["hooks"] = [handler(h) for h in group["hooks"]]
+    return wired
+
+
 def wired_hooks() -> dict[str, list[dict]]:
     definitions = json.loads((HOOKS_DIR / "hooks.json").read_text(encoding="utf-8"))
     return {
-        event: [{"matcher": group["matcher"], "hooks": [handler(h) for h in group["hooks"]]} for group in groups]
+        event: [wired_group(group) for group in groups]
         for event, groups in definitions.items()
         if not event.startswith("_")
     }

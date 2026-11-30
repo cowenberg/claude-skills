@@ -3,21 +3,56 @@
   "PreToolUse": [
     {
       "matcher": "Write|Edit|MultiEdit|NotebookEdit",
-      "hooks": [{"script": "scope_guard.py", "timeout": 30, "onFailure": "block", "statusMessage": "Checking task scope"}]
+      "hooks": [
+        {
+          "script": "scope_guard.py",
+          "timeout": 30,
+          "onFailure": "block",
+          "statusMessage": "Checking task scope"
+        }
+      ]
     },
     {
       "matcher": "Bash|PowerShell",
-      "hooks": [{"script": "bash_guard.py", "timeout": 30, "onFailure": "block"}]
+      "hooks": [
+        {
+          "script": "bash_guard.py",
+          "timeout": 30,
+          "onFailure": "block"
+        }
+      ]
     }
   ],
   "PostToolUse": [
     {
       "matcher": "Write|Edit|MultiEdit|NotebookEdit",
-      "hooks": [{"script": "post_write_check.py", "timeout": 300, "statusMessage": "Running fast checks"}]
+      "hooks": [
+        {
+          "script": "post_write_check.py",
+          "timeout": 300,
+          "statusMessage": "Running fast checks"
+        }
+      ]
     },
     {
       "matcher": "Bash|PowerShell",
-      "hooks": [{"script": "post_bash_scope.py", "timeout": 60}]
+      "hooks": [
+        {
+          "script": "post_bash_scope.py",
+          "timeout": 60
+        }
+      ]
+    }
+  ],
+  "SubagentStop": [
+    {
+      "hooks": [
+        {
+          "script": "subagent_stop_gate.py",
+          "timeout": 900,
+          "statusMessage": "Checking the task is really finished"
+        }
+      ]
     }
   ]
 }

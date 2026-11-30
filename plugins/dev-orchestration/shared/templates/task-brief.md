@@ -29,8 +29,8 @@
 - [ ] unit tests for {{…}} written and green
 - [ ] lint clean; budgets respected ({{metrics concerned}})
 - [ ] {{usability review docs/ux/<screen>.md — frontend only}}
-- [ ] committed on the task branch (not pushed)
+- [ ] everything committed on the task branch, nothing left uncommitted (not pushed)
 
 ## Report back
 
-Files changed, test status, open questions or spec gaps, anything blocked or needed outside your scope.
+First line, exactly: `Task {{TASK_ID}} — DONE` or `Task {{TASK_ID}} — BLOCKED: <reason>` (a hook checks DONE: committed, in scope, lint and unit tests green). Then: files changed, test status, open questions or spec gaps, anything needed outside your scope.

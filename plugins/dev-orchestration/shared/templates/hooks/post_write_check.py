@@ -98,8 +98,8 @@ def report(outcomes: list[Outcome]) -> int:
 
 def main() -> int:
     try:
-        event = json.load(sys.stdin)
-    except json.JSONDecodeError:
+        event = reg.read_event()
+    except ValueError:
         return 0
     target = resolve_target(event)
     if target is None:

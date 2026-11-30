@@ -91,8 +91,8 @@ def evaluate_agent(command: str, agent: str, policy: dict) -> int:
 
 def main() -> int:
     try:
-        event = json.load(sys.stdin)
-    except json.JSONDecodeError as error:
+        event = reg.read_event()
+    except ValueError as error:
         print(f"[bash-guard] invalid hook input: {error}", file=sys.stderr)
         return 2
     command = (event.get("tool_input") or {}).get("command") or ""

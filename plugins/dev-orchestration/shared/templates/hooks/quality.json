@@ -1,44 +1,209 @@
 {
-  "_doc": "Checks used by post_write_check.py (on_write: fast, per file, {file}, {dir} and {python} placeholders; {python} is the interpreter running the hook, so never write python/python3/py) and run_suite.py (suites: full project). Commands are lists of strings run without a shell from the checkout root. Replace the examples with the project's stack at bootstrap; an empty suite fails on purpose.",
+  "_doc": "Checks used by post_write_check.py (on_write: fast, per file, {file}, {dir} and {python} placeholders; {python} is the interpreter running the hook, so never write python/python3/py), by subagent_stop_gate.py (on_write on every file changed by the task, then on_stop: unit tests of the touched modules, run when a changed file matches 'paths'; {files} expands to those files) and run_suite.py (suites: full project). Commands are lists of strings run without a shell from the checkout root. Replace the examples with the project's stack at bootstrap; an empty suite fails on purpose.",
   "on_write": [
     {
       "name": "ruff",
-      "paths": ["**/*.py"],
-      "command": ["ruff", "check", "{file}"],
+      "paths": [
+        "**/*.py"
+      ],
+      "command": [
+        "ruff",
+        "check",
+        "{file}"
+      ],
       "timeout": 60
     },
     {
       "name": "eslint",
-      "paths": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
-      "command": ["npx", "--no-install", "eslint", "{file}"],
+      "paths": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.mjs"
+      ],
+      "command": [
+        "npx",
+        "--no-install",
+        "eslint",
+        "{file}"
+      ],
       "timeout": 120
     }
   ],
+  "on_stop": [],
   "suites": {
     "lint": [],
     "unit": [],
     "acceptance": [],
     "differential": [],
     "perf": [],
-    "hooks": [["{python}", "-m", "unittest", "discover", "-s", ".claude/hooks/tests"]]
+    "hooks": [
+      [
+        "{python}",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        ".claude/hooks/tests"
+      ]
+    ]
   },
   "_examples": {
     "python": {
-      "lint": [["ruff", "check", "."], ["ruff", "format", "--check", "."]],
-      "unit": [["pytest", "tests/unit", "-q"]],
-      "acceptance": [["pytest", "tests/acceptance", "-q"]],
-      "differential": [["pytest", "tests/differential", "-q"]],
-      "perf": [["{python}", "perf/measure.py", "--out", "perf/measurements.json"], ["{python}", ".claude/hooks/check_budgets.py", "perf/budgets.json", "perf/measurements.json"]]
+      "lint": [
+        [
+          "ruff",
+          "check",
+          "."
+        ],
+        [
+          "ruff",
+          "format",
+          "--check",
+          "."
+        ]
+      ],
+      "unit": [
+        [
+          "pytest",
+          "tests/unit",
+          "-q"
+        ]
+      ],
+      "acceptance": [
+        [
+          "pytest",
+          "tests/acceptance",
+          "-q"
+        ]
+      ],
+      "differential": [
+        [
+          "pytest",
+          "tests/differential",
+          "-q"
+        ]
+      ],
+      "perf": [
+        [
+          "{python}",
+          "perf/measure.py",
+          "--out",
+          "perf/measurements.json"
+        ],
+        [
+          "{python}",
+          ".claude/hooks/check_budgets.py",
+          "perf/budgets.json",
+          "perf/measurements.json"
+        ]
+      ],
+      "on_stop": [
+        {
+          "name": "unit tests",
+          "paths": [
+            "src/**/*.py",
+            "tests/unit/**/*.py"
+          ],
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "tests/unit"
+          ],
+          "timeout": 300
+        }
+      ]
     },
     "typescript": {
-      "lint": [["npx", "--no-install", "eslint", "."], ["npx", "--no-install", "tsc", "--noEmit"]],
-      "unit": [["npx", "--no-install", "vitest", "run"]],
-      "acceptance": [["npx", "--no-install", "playwright", "test"]]
+      "lint": [
+        [
+          "npx",
+          "--no-install",
+          "eslint",
+          "."
+        ],
+        [
+          "npx",
+          "--no-install",
+          "tsc",
+          "--noEmit"
+        ]
+      ],
+      "unit": [
+        [
+          "npx",
+          "--no-install",
+          "vitest",
+          "run"
+        ]
+      ],
+      "acceptance": [
+        [
+          "npx",
+          "--no-install",
+          "playwright",
+          "test"
+        ]
+      ],
+      "on_stop": [
+        {
+          "name": "unit tests",
+          "paths": [
+            "src/**/*.ts",
+            "src/**/*.tsx"
+          ],
+          "command": [
+            "npx",
+            "--no-install",
+            "vitest",
+            "related",
+            "--run",
+            "{files}"
+          ],
+          "timeout": 300
+        }
+      ]
     },
     "dart_flutter": {
-      "lint": [["dart", "analyze", "--fatal-infos"]],
-      "unit": [["flutter", "test", "test/unit"]],
-      "acceptance": [["flutter", "test", "integration_test"]]
+      "lint": [
+        [
+          "dart",
+          "analyze",
+          "--fatal-infos"
+        ]
+      ],
+      "unit": [
+        [
+          "flutter",
+          "test",
+          "test/unit"
+        ]
+      ],
+      "acceptance": [
+        [
+          "flutter",
+          "test",
+          "integration_test"
+        ]
+      ],
+      "on_stop": [
+        {
+          "name": "unit tests",
+          "paths": [
+            "lib/**/*.dart",
+            "test/**/*.dart"
+          ],
+          "command": [
+            "flutter",
+            "test",
+            "test/unit"
+          ],
+          "timeout": 600
+        }
+      ]
     }
   }
 }

@@ -16,7 +16,7 @@
 | `assignments.json` | `docs/agents/assignments.json` | always (with `policy.team`) | `model_tiers` after checking the current models |
 | `hooks/settings.json` | `.claude/settings.json` | always (shared permissions, merged into an existing file) | — |
 | `hooks/hooks.json` + `hooks/ensure_hooks.py` | `.claude/hooks/` → wired into `.claude/settings.local.json` | always, per machine | — (re-run `ensure_hooks.py` on each machine; the skills do it at every session) |
-| `hooks/*.py`, `hooks/quality.json`, `hooks/tests/` | `.claude/hooks/` | always | `quality.json`: `on_write` checks and `suites` for the stack (`{python}` for Python commands) |
+| `hooks/*.py`, `hooks/quality.json`, `hooks/tests/` | `.claude/hooks/` | always | `quality.json`: `on_write` checks (lint), `on_stop` checks (unit tests of the touched modules, used by the stop gate) and `suites` for the stack (`{python}` for Python commands, `{files}` for the changed files) |
 | `gitignore` | `.gitignore` | always (lines merged) | add the stack's generated files |
 | `ci/ci.yml` | `.github/workflows/ci.yml` | always | stack setup steps, services; check action versions |
 | `perf/budgets.json` | `perf/budgets.json` | always | numbers agreed with the user |

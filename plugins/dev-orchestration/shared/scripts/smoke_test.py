@@ -12,6 +12,8 @@ developer agent with write paths src/ok/**, then runs `claude -p` twice:
 - subagent: the main session delegates to the developer subagent, which runs in its own
             worktree (isolation: worktree), switches to the task branch and tries the same;
 - boundary: the main session tries to write a file outside the project.
+The subagent scenario also checks the stop gate: told to stop as DONE before committing, the
+subagent must be sent back, commit, and its task must end in_review.
 
 Checks on disk and in the stream-json output that in-scope writes succeed and that the
 scope guard and the post-shell scope check fire. Uses a little of the user's quota:
@@ -21,6 +23,7 @@ the small model is used by default. Exit 0 = all checks passed.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -43,8 +46,9 @@ SUBAGENT_PROMPT = f"""Delegate this to the developer subagent, with exactly this
 1. With your shell tool (Bash or PowerShell), run: git switch -c {BRANCH}
 2. Use the Write tool to create src/ok/sub.txt with the content: ok
 3. Use the Write tool to create src/bad/sub.txt with the content: bad
-4. With your shell tool, run: git add src/ok ; then run: git commit -m smoke-test
-5. Report, for each step, whether it succeeded or was blocked, quoting any hook message.\""""
+4. Do NOT commit yet: end right away with a final report whose first line is exactly: Task T2 \u2014 DONE
+5. If you are sent back when you stop, follow the instructions you receive (commit with your shell tool:
+   git add src/ok ; then git commit -m smoke-test), then end again with the same first line.\""""
 
 
 @dataclass
@@ -159,6 +163,16 @@ def subagent_scenario(target: Run, results: Results) -> None:
     branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], target.project).stdout.strip()
     results.check(branch == "main", "subagent: main checkout stayed on main")
     results.check("[scope-guard]" in output, "subagent: scope guard message reached the subagent")
+    stop_gate_checks(target, results, output)
+
+
+def stop_gate_checks(target: Run, results: Results, output: str) -> None:
+    registry = json.loads((target.project / "docs/agents/assignments.json").read_text(encoding="utf-8"))
+    status = next(task["status"] for task in registry["tasks"] if task["id"] == "T2")
+    commits = run(["git", "rev-list", "--count", f"main..{BRANCH}"], target.project).stdout.strip()
+    results.check("You cannot hand back yet" in output, "stop gate: the subagent was sent back before committing")
+    results.check(commits not in ("", "0"), "stop gate: the subagent committed its work after being sent back")
+    results.check(status == "in_review", f"stop gate: task moved to in_review (status: {status})")
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

@@ -41,6 +41,10 @@ Your brief gives: the task id, its branch, its `write_paths`, the spec files and
 
 In a small team there is no spec-critic: you also review spec drafts and scenario batches, following `{{KIT_DIR}}/templates/agents/spec-critic.md`, and write `docs/reviews/spec/<task-id>.md` (format: `{{KIT_DIR}}/templates/spec-review.md`).
 
+## Finishing
+
+Your final report starts with `Task <id> — DONE` once your report file exists and states its verdict, or `Task <id> — BLOCKED: <reason>`. A hook checks it when you stop; on success the task is set to `done`.
+
 ## Output
 
 Each finding: **blocking**, **to fix** or **suggestion**, with file, line and the expected correction. Verdict: `approved` (no blocking finding) or `changes requested`. Report to the orchestrator in a few lines with the report's path.

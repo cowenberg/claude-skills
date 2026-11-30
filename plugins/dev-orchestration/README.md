@@ -1,6 +1,6 @@
 # dev-orchestration
 
-> **Work in progress (0.x). Windows only for now:** tested on Windows with Claude Code 2.1.332; **not tested on Linux or macOS**. The hooks are unit-tested and verified end to end in real Claude Code (subagents in worktrees, write blocking, post-shell checks, project boundary), but the organization has not yet been used on a real project. Expect changes before 1.0.
+> **Work in progress (0.x). Windows only for now:** tested on Windows with Claude Code 2.1.332; **not tested on Linux or macOS**. The hooks are unit-tested and verified end to end in real Claude Code (subagents in worktrees, write blocking, post-shell checks, stop gate, project boundary), but the organization has not yet been used on a real project. Expect changes before 1.0.
 
 Claude Code plugin: organizes any software project, on any stack, as a **team of specialized subagents coordinated by the main session** (the orchestrator), with common quality rules enforced by hooks and CI.
 
@@ -29,7 +29,8 @@ Features are split into small, easy tasks with disjoint files, started in parall
   - `scope_guard.py` blocks any write outside the current task's paths, in the orchestrator's files, or in scenarios for non-bdd agents;
   - `bash_guard.py` asks before destructive git commands in the main session, forbids push and history rewrites to subagents, and keeps read-only agents read-only;
   - `post_write_check.py` runs lint and fast tests on each written file and feeds failures back to the agent;
-  - `post_bash_scope.py` catches files changed through the shell outside the task's scope and has the agent undo them.
+  - `post_bash_scope.py` catches files changed through the shell outside the task's scope and has the agent undo them;
+  - `subagent_stop_gate.py` lets an agent hand back only when its task is really finished: committed, in scope, lint and unit tests green (or explicitly BLOCKED). It then moves the task to `in_review`, so the reviewer never spends a review on unfinished work. After 3 refusals the task is marked blocked for the orchestrator.
 - **Reviewer memory**: the reviewer keeps a project memory of recurring problems, which feeds continuous improvement.
 - **Quality rules**: Clean Code with at most 3 parameters and 3 nesting levels (lint configs for Python, JS/TS, Kotlin, Swift, Go, Dart), BDD in two stages, differential tests of "never observable" invariants, concurrency tests, measured performance budgets.
 - **CI** (GitHub Actions): task scope check against the base branch's registry, hook tests, lint, unit, acceptance, differential and performance suites.

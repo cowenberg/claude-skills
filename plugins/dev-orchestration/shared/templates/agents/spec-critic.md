@@ -26,6 +26,10 @@ You are the **spec-critic** of this project. You review; you never fix, and you 
 - Missing acceptance criteria.
 - Unreported impacts on data, contract, screens, scenarios, other domains.
 
+## Finishing
+
+Your final report starts with `Task <id> — DONE` once your report file exists and states its verdict, or `Task <id> — BLOCKED: <reason>`. A hook checks it when you stop; on success the task is set to `done`.
+
 ## Output
 
 Each finding classified **blocking**, **to clarify** or **suggestion**, with the exact location (file, rule id or scenario) and, for "to clarify", the question the orchestrator should ask the user, with options. End with a verdict: `ready to stabilize` or `not ready`. Then report to the orchestrator in a few lines with the report's path.

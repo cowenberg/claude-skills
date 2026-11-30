@@ -83,9 +83,10 @@ class ProjectTestCase(unittest.TestCase):
         env = dict(os.environ, CLAUDE_PROJECT_DIR=str(self.root))
         result = subprocess.run(
             [sys.executable, str(HOOKS_DIR / script), *args],
-            input=json.dumps(event),
+            input=json.dumps(event, ensure_ascii=False),
             capture_output=True,
             text=True,
+            encoding="utf-8",
             env=env,
             cwd=self.root,
             check=False,
@@ -138,6 +139,10 @@ class ScopeGuardTest(ProjectTestCase):
 
     def test_agent_writes_inside_its_paths(self) -> None:
         self.assert_allowed("src/api/list.py", "backend")
+
+    def test_non_ascii_paths_arrive_intact(self) -> None:
+        self.assert_allowed("src/api/données_été.py", "backend")
+        self.assert_blocked("src/web/café.ts", "backend", "café.ts")
 
     def test_agent_blocked_outside_its_paths(self) -> None:
         self.assert_blocked("src/web/app.ts", "backend", "outside the write paths of task T1")
@@ -471,7 +476,7 @@ class EnsureHooksTest(ProjectTestCase):
         self.assertEqual(self.ensure().code, 0)
         settings = json.loads(self.local.read_text(encoding="utf-8"))
         handlers = [h for groups in settings["hooks"].values() for g in groups for h in g["hooks"]]
-        self.assertEqual(len(handlers), 4)
+        self.assertEqual(len(handlers), 5)
         self.assertTrue(all(h["command"] == sys.executable for h in handlers))
         self.assertTrue(all(h["args"][0].startswith("${CLAUDE_PROJECT_DIR}/.claude/hooks/") for h in handlers))
 
@@ -504,6 +509,105 @@ class ReadyTest(ProjectTestCase):
         self.assertIn("ready: T3", result.stdout)
         self.assertIn("not yet: T4 (paths overlap", result.stdout)
         self.assertIn("not yet: T5 (waits for T3)", result.stdout)
+
+
+class StopGateTest(ProjectTestCase):
+    """The task branch lives in a separate worktree, as with isolation: worktree."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        git(self.root, "switch", "-q", "main")
+        self._wt_parent = tempfile.TemporaryDirectory()
+        self.worktree = Path(self._wt_parent.name).resolve() / "wt"
+        git(self.root, "worktree", "add", "-q", str(self.worktree), "task/T1")
+        self.quality(on_stop=[])
+
+    def tearDown(self) -> None:
+        git(self.root, "worktree", "remove", "--force", str(self.worktree))
+        self._wt_parent.cleanup()
+        super().tearDown()
+
+    def quality(self, on_stop: list[dict]) -> None:
+        path = self.root / ".claude/hooks/quality.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"on_write": [], "on_stop": on_stop}), encoding="utf-8")
+
+    def commit(self, rel_path: str) -> None:
+        target = self.worktree / rel_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("x = 1\n", encoding="utf-8")
+        git(self.worktree, "add", rel_path)
+        git(self.worktree, "commit", "-q", "-m", f"Add {rel_path}")
+
+    def stop(self, message: str, agent: str = "backend") -> HookResult:
+        event = {"hook_event_name": "SubagentStop", "agent_type": agent, "agent_id": f"id-{agent}"}
+        event["last_assistant_message"] = message
+        return self.run_script("subagent_stop_gate.py", event)
+
+    def refusal(self, result: HookResult) -> str | None:
+        self.assertEqual(result.code, 0, result.stderr)
+        return json.loads(result.stdout)["reason"] if result.stdout.strip() else None
+
+    def status(self, task_id: str) -> str:
+        return next(t for t in reg.load_registry(self.root)["tasks"] if t["id"] == task_id)["status"]
+
+    def test_agents_outside_the_team_are_not_checked(self) -> None:
+        self.assertIsNone(self.refusal(self.stop("whatever", agent="Explore")))
+
+    def test_report_header_is_required(self) -> None:
+        self.assertIn("Start your final report", self.refusal(self.stop("All done!")))
+
+    def test_blocked_agent_may_stop(self) -> None:
+        self.assertIsNone(self.refusal(self.stop("Task T1 — BLOCKED: the spec says nothing about deletion")))
+        self.assertEqual(self.status("T1"), "in_progress")
+
+    def test_no_commit_is_refused(self) -> None:
+        self.assertIn("no commit", self.refusal(self.stop("Task T1 — DONE")))
+
+    def test_uncommitted_work_is_refused(self) -> None:
+        self.commit("src/api/list.py")
+        (self.worktree / "src/api/draft.py").write_text("y = 2\n", encoding="utf-8")
+        self.assertIn("uncommitted changes", self.refusal(self.stop("Task T1 — DONE")))
+
+    def test_out_of_scope_commit_is_refused(self) -> None:
+        self.commit("src/web/app.ts")
+        self.assertIn("outside the write paths", self.refusal(self.stop("Task T1 — DONE")))
+
+    def test_failing_unit_tests_are_refused(self) -> None:
+        failing = [sys.executable, "-c", "import sys; print('1 failed'); sys.exit(1)", "{files}"]
+        self.quality(on_stop=[{"name": "unit tests", "paths": ["src/**"], "command": failing}])
+        self.commit("src/api/list.py")
+        reason = self.refusal(self.stop("Task T1 — DONE"))
+        self.assertIn("unit tests", reason)
+        self.assertIn("1 failed", reason)
+
+    def test_success_moves_the_task_to_review(self) -> None:
+        check = "import sys; sys.exit(0 if sys.argv[1:] == ['src/api/list.py'] else 1)"
+        self.quality(
+            on_stop=[{"name": "unit tests", "paths": ["src/**"], "command": [sys.executable, "-c", check, "{files}"]}]
+        )
+        self.commit("src/api/list.py")
+        self.assertIsNone(self.refusal(self.stop("Task T1 — DONE\n\nAdded the list endpoint.")))
+        self.assertEqual(self.status("T1"), "in_review")
+        self.assertIn("in_review", (self.root / "docs/agents/assignments.md").read_text(encoding="utf-8"))
+
+    def test_let_go_after_three_refusals(self) -> None:
+        for _ in range(3):
+            self.assertIsNotNone(self.refusal(self.stop("Task T1 — DONE")))
+        self.assertIsNone(self.refusal(self.stop("Task T1 — DONE")))
+        task = next(t for t in reg.load_registry(self.root)["tasks"] if t["id"] == "T1")
+        self.assertEqual(task["status"], "blocked")
+        self.assertIn("stop gate: let go after 3 refusals", task["notes"])
+
+    def test_review_needs_a_report_with_a_verdict(self) -> None:
+        self.assertIn("is missing", self.refusal(self.stop("Task R1 — DONE", agent="reviewer")))
+        report = self.root / "docs/reviews/code/T1.md"
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text("# Code review\n\nLooks fine.\n", encoding="utf-8")
+        self.assertIn("no verdict", self.refusal(self.stop("Task R1 — DONE", agent="reviewer")))
+        report.write_text("# Code review\n\n**Verdict:** approved\n", encoding="utf-8")
+        self.assertIsNone(self.refusal(self.stop("Task R1 — DONE", agent="reviewer")))
+        self.assertEqual(self.status("R1"), "done")
 
 
 class BudgetTest(unittest.TestCase):

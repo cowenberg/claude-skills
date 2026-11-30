@@ -25,7 +25,6 @@ Exit code 0 = OK, 1 = problems found (listed on stderr).
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 
@@ -103,7 +102,7 @@ def ready(registry: dict) -> list[str]:
         else:
             batch.append(task)
     for task in batch:
-        print(f"[registry] ready: {task.get('id')} — {task.get('title')} ({task.get('agent')})")
+        print(f"[registry] ready: {task.get('id')} - {task.get('title')} ({task.get('agent')})")
     for line in waiting:
         print(f"[registry] not yet: {line}")
     return []
@@ -174,9 +173,7 @@ def save(registry: dict) -> list[str]:
     problems = validate(registry)
     if problems:
         return problems
-    path = reg.project_dir() / reg.REGISTRY_PATH
-    text = json.dumps(registry, indent=2, ensure_ascii=False) + "\n"
-    path.write_text(text, encoding="utf-8", newline="\n")
+    reg.save_registry(reg.project_dir(), registry)
     return render(registry, check_only=False)
 
 
@@ -309,13 +306,22 @@ def dispatch(registry: dict, args: argparse.Namespace) -> list[str]:
     return handlers[args.command]()
 
 
+def run_command(args: argparse.Namespace) -> list[str]:
+    if args.command not in WRITE_COMMANDS:
+        return dispatch(load(args), args)
+    with reg.registry_lock(reg.project_dir()):
+        return dispatch(load(args), args)
+
+
 def main(argv: list[str]) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors="replace")  # never crash on a character the console cannot show
     args = parse_args(argv)
     if args.registry_ref and args.command in WRITE_COMMANDS:
         print("[registry] --registry-ref is read-only; it cannot be used with add, start or status", file=sys.stderr)
         return 2
     try:
-        problems = dispatch(load(args), args)
+        problems = run_command(args)
     except reg.RegistryError as error:
         problems = [str(error)]
     for problem in problems:

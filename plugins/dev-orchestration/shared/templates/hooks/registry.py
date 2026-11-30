@@ -20,11 +20,16 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 REGISTRY_PATH = "docs/agents/assignments.json"
+LOCK_PATH = REGISTRY_PATH + ".lock"
+LOCK_TIMEOUT_S = 20.0
 
 WRITING_STATUSES = frozenset({"in_progress", "changes_requested"})
 RESERVING_STATUSES = frozenset({"in_progress", "in_review", "changes_requested", "blocked"})
@@ -92,6 +97,15 @@ class Checkout:
     branch: str | None
 
 
+def read_event() -> dict:
+    """Hook input: JSON on stdin, always UTF-8. Without this, Python on Windows decodes it with the
+    console code page and garbles every non-ASCII character (dashes, accented paths). Output streams
+    are switched to UTF-8 too, so messages reach Claude Code intact. Raises ValueError on bad input."""
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
+    return json.loads(sys.stdin.buffer.read().decode("utf-8"))
+
+
 def project_dir() -> Path:
     """Root of the main checkout: Claude Code sets CLAUDE_PROJECT_DIR for hooks."""
     return Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
@@ -114,6 +128,32 @@ def load_registry(root: Path) -> dict:
     except OSError as error:
         raise RegistryError(f"cannot read the task registry {path}: {error}") from error
     return parse_registry(text, str(path))
+
+
+@contextmanager
+def registry_lock(root: Path) -> Iterator[None]:
+    """Serialize read-modify-write of the registry (orchestrator and stop hooks of parallel agents)."""
+    lock = root / LOCK_PATH
+    deadline = time.monotonic() + LOCK_TIMEOUT_S
+    while True:
+        try:
+            handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            if time.monotonic() > deadline:
+                raise RegistryError(f"registry locked for {LOCK_TIMEOUT_S:.0f} s; delete {lock} if stale") from None
+            time.sleep(0.1)
+    try:
+        yield
+    finally:
+        os.close(handle)
+        lock.unlink(missing_ok=True)
+
+
+def save_registry(root: Path, registry: dict) -> None:
+    """Write the registry JSON (call inside registry_lock)."""
+    text = json.dumps(registry, indent=2, ensure_ascii=False) + "\n"
+    (root / REGISTRY_PATH).write_text(text, encoding="utf-8", newline="\n")
 
 
 def policy_of(registry: dict | None) -> dict:

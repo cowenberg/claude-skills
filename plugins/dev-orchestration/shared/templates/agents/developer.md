@@ -29,6 +29,16 @@ In your worktree: `git switch -c <task branch from your brief>` (or `git switch 
 - Write your own unit tests within your scope. Lint and fast checks run after each write; fix what they report.
 - Small explicit commits on your branch. Never push, never merge. Report any heavy dependency before adding it.
 
+## Finishing
+
+You can only hand back when the task is really finished; a hook checks it when you stop.
+
+- **Your final report starts with exactly one of these lines:**
+  - `Task <id> — DONE` — everything is committed on your task branch, nothing is left uncommitted, every changed file is inside your write paths, lint and the unit tests of the modules you touched pass;
+  - `Task <id> — BLOCKED: <reason>` — you need a decision, a spec answer or a change outside your scope.
+- If you write DONE and a check fails, you are kept running with the list of problems: fix them, commit, and report again. After three refusals you are let go and the task is marked blocked for the orchestrator.
+- On success the task moves to `in_review` automatically.
+
 ## Report
 
 To the orchestrator: what changed (files), scenarios and tests status, anything blocked or needed outside your scope, deviations from the brief and why.
