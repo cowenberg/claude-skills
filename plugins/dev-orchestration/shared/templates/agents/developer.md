@@ -23,9 +23,9 @@ In your worktree: `git switch -c <task branch from your brief>` (or `git switch 
 
 - Make the scenarios cited in your brief pass, following the spec files cited and the frozen contract.
 - Backend: authorization on every operation; the invariants in `docs/spec/README.md` are non-negotiable, including indirect leaks (ordering, counts, error messages, timing). No N+1, indexes, short transactions.
-- Frontend: Steve Krug's *Don't Make Me Think* — self-explanatory screens, conventions, clear hierarchy, obvious clickables, few words, errors prevented and explained simply; basic accessibility; user-visible text only in translation files. For each screen delivered, write `docs/ux/<screen>.md` (format: `{{SKILL_DIR}}/templates/usability-review.md`).
-- Clean Code (`{{SKILL_DIR}}/references/clean-code.md`): ≤ 3 parameters (domain or value objects), ≤ 3 nesting levels, layered architecture, small components.
-- Performance (`{{SKILL_DIR}}/references/performance.md`).
+- Frontend: Steve Krug's *Don't Make Me Think* — self-explanatory screens, conventions, clear hierarchy, obvious clickables, few words, errors prevented and explained simply; basic accessibility; user-visible text only in translation files. For each screen delivered, write `docs/ux/<screen>.md` (format: `{{KIT_DIR}}/templates/usability-review.md`).
+- Clean Code (`{{KIT_DIR}}/references/clean-code.md`): ≤ 3 parameters (domain or value objects), ≤ 3 nesting levels, layered architecture, small components.
+- Performance (`{{KIT_DIR}}/references/performance.md`).
 - Write your own unit tests within your scope. Lint and fast checks run after each write; fix what they report.
 - Small explicit commits on your branch. Never push, never merge. Report any heavy dependency before adding it.
 

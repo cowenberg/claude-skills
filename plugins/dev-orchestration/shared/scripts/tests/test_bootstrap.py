@@ -44,7 +44,8 @@ class FullTeamTest(BootstrapTestCase):
         self.assertIn("name: frontend-web", self.read(".claude/agents/frontend-web.md"))
         for rel_path in ("ruff.toml", ".github/workflows/ci.yml", "docs/agents/assignments.md", "docs/ux/.gitkeep"):
             self.assertTrue((self.target / rel_path).exists(), rel_path)
-        self.assertNotIn("{{SKILL_DIR}}", self.read(".claude/agents/reviewer.md"))
+        self.assertNotIn("{{KIT_DIR}}", self.read(".claude/agents/reviewer.md"))
+        self.assertTrue((self.target / ".claude/dev-orchestration/references/clean-code.md").exists())
         self.assertNotIn("{{PYTHON}}", self.read("CLAUDE.md"))
         self.assertIn("to fill in CLAUDE.md", result.stdout)
 

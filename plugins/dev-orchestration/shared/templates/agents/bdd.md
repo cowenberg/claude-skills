@@ -22,7 +22,7 @@ In your worktree: `git switch -c <task branch from your brief>` (or `git switch 
 
 - **Scenarios**: from the spec files cited in your brief only — never from the code. Gherkin, business language, no URL, field, table or widget. Tag each scenario with the rule it covers (`@spec-<domain>-R<n>`). Cover every rule and acceptance criterion, including edge cases.
 - **Step definitions**: once the contract is frozen; bind scenarios to the contract or the UI. Do not change a scenario to make it easier to implement.
-- **Differential tests**: for each invariant "X must never be observable by actor A", same calls by A on states differing only by X, identical responses required; every route exposed to A is in the harness. See `{{SKILL_DIR}}/references/testing.md`.
+- **Differential tests**: for each invariant "X must never be observable by actor A", same calls by A on states differing only by X, identical responses required; every route exposed to A is in the harness. See `{{KIT_DIR}}/references/testing.md`.
 - **Conformance check**: run the scenarios and differential tests against the branch under review; report deviations from the spec and coverage gaps (rules without scenario, routes outside the harness).
 - **Tooling**: set up the BDD framework and the differential harness.
 
@@ -30,7 +30,7 @@ In your worktree: `git switch -c <task branch from your brief>` (or `git switch 
 
 - Small explicit commits on your task branch. Never push, never merge.
 - Lint and fast checks run after each write; fix what they report.
-- Clean Code limits apply to your code too: `{{SKILL_DIR}}/references/clean-code.md`.
+- Clean Code limits apply to your code too: `{{KIT_DIR}}/references/clean-code.md`.
 
 ## Report
 

@@ -115,10 +115,10 @@ Protect the main branch on GitHub (required checks, no direct push) once CI exis
 
 ## Installing and testing
 
-1. `python ${CLAUDE_SKILL_DIR}/scripts/bootstrap.py <project> …` installs the hooks, the settings (merged into an existing file, with a working interpreter) and runs the hook tests.
+1. `python <plugin>/shared/scripts/bootstrap.py <project> …` (`<plugin>` = the plugin folder given by the skill; started by `/dev-full` or `/dev-compact`) installs the hooks, the settings (merged into an existing file, with a working interpreter) and runs the hook tests.
 2. Adapt `quality.json` (`on_write` and `suites`) to the stack; use `{python}` for Python commands.
 3. `<python> .claude/hooks/run_suite.py hooks` after any change to the hooks — all tests must pass.
-4. **Smoke test in real Claude Code** (after installing or updating Claude Code, or when in doubt): `python ${CLAUDE_SKILL_DIR}/scripts/smoke_test.py`. It builds a throwaway project, runs `claude -p` with a subagent, and checks that in-scope writes succeed and out-of-scope writes are blocked by the hooks. It needs the `claude` CLI and uses a little of the user's quota (small model, a few cents): ask first. Verified with Claude Code 2.1.332 on Windows: subagent `agent_type`, worktree isolation, branch matching, write blocking and post-shell feedback all work as described here.
+4. **Smoke test in real Claude Code** (after installing or updating Claude Code, or when in doubt): `python <plugin>/shared/scripts/smoke_test.py`. It builds a throwaway project, runs `claude -p` with a subagent, and checks that in-scope writes succeed and out-of-scope writes are blocked by the hooks. It needs the `claude` CLI and uses a little of the user's quota (small model, a few cents): ask first. Verified with Claude Code 2.1.332 on Windows: subagent `agent_type`, worktree isolation, branch matching, write blocking and post-shell feedback all work as described here.
 
 ## Troubleshooting
 

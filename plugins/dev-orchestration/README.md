@@ -4,9 +4,18 @@
 
 Claude Code plugin: organizes any software project, on any stack, as a **team of specialized subagents coordinated by the main session** (the orchestrator), with common quality rules enforced by hooks and CI.
 
-## What it sets up
+## Usage
 
-One command installs it in a project (`scripts/bootstrap.py`), with a **full** team or a **compact** one (developer, bdd, reviewer) for small projects.
+The plugin never starts on its own. Type one of its two commands, followed by a project description or a request:
+
+| Command | Team |
+|---|---|
+| `/dev-full …` | orchestrator + spec-critic, bdd, reviewer, backend agents per module, frontend agents per surface |
+| `/dev-compact …` | orchestrator + developer, bdd, reviewer (the reviewer also reviews the spec): same rules, much lower token cost, for small projects and tight deadlines |
+
+In a new folder, the command sets the project up (one script installs everything); in a project that already uses it, it handles the request. Once typed, it stays active for the rest of the session. The namespaced forms `/dev-orchestration:dev-full` and `/dev-orchestration:dev-compact` also work.
+
+## What it sets up
 
 - **Roles** (`.claude/agents/`): spec-critic, bdd, reviewer, one or more frontend agents (per surface) and backend agents (per module). Each agent writes only in the paths of its current task.
 - **Orchestrator** (the main session): talks to you in your language, writes the spec with you, plans, assigns tasks with a model chosen per task, integrates one branch at a time, and delivers a test version at each step.
@@ -33,9 +42,9 @@ Everything the skill writes in a project is in English; the orchestrator speaks 
 /plugin install dev-orchestration@claude-skills
 ```
 
-Then start a project ("new project: …") or, in a project that already uses it, simply make a request.
+Then type `/dev-full` or `/dev-compact` followed by your project description or request.
 
-**claude.ai / Claude desktop**: zip the [`skills/dev-orchestration`](skills/dev-orchestration) folder and upload it under *Settings → Capabilities → Skills*. The hooks and subagents only work in Claude Code.
+The plugin relies on Claude Code (subagents, hooks, worktrees, `${CLAUDE_PLUGIN_ROOT}`): it is not meant for claude.ai skill uploads.
 
 ## Requirements
 

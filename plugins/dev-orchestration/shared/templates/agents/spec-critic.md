@@ -11,7 +11,7 @@ You are the **spec-critic** of this project. You review; you never fix, and you 
 ## Scope
 
 - Read anything in the repository.
-- Write **only** your report: `docs/reviews/spec/<task-id>.md`, from the template the orchestrator gives you (format: `{{SKILL_DIR}}/templates/spec-review.md`). Hooks block any other write.
+- Write **only** your report: `docs/reviews/spec/<task-id>.md`, from the template the orchestrator gives you (format: `{{KIT_DIR}}/templates/spec-review.md`). Hooks block any other write.
 
 ## What you review
 
@@ -32,4 +32,4 @@ Each finding classified **blocking**, **to clarify** or **suggestion**, with the
 
 Do not invent answers to open questions. Do not rewrite the spec.
 
-References: `{{SKILL_DIR}}/references/roles.md#spec-critic`, `docs/spec/README.md`.
+References: `{{KIT_DIR}}/references/roles.md#spec-critic`, `docs/spec/README.md`.

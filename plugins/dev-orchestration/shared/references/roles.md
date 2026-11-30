@@ -25,7 +25,7 @@ Hooks enforce the write rules ([conflicts-and-enforcement.md](conflicts-and-enfo
 
 ## Team size
 
-Chosen with the user at bootstrap (`bootstrap.py --team`) and recorded in the registry policy (`team`).
+Chosen by the command the user types: **`/dev-full`** or **`/dev-compact`**. Recorded in the registry policy (`team`) at bootstrap.
 
 | | Full team | Compact team |
 |---|---|---|
@@ -35,7 +35,7 @@ Chosen with the user at bootstrap (`bootstrap.py --team`) and recorded in the re
 | Parallelism | one branch per module/surface | mostly sequential: one developer task at a time, bdd in parallel |
 | Token cost | high: every subagent starts cold | much lower |
 
-Everything else is identical: circuits, registry, hooks, definition of done. Switch from compact to full when a second surface or module would gain from parallel work: add the agents with the bootstrap (`--team full --backend … --frontend …`; existing files are kept), update `policy.team`, and record a `tech-` decision.
+Everything else is identical: circuits, registry, hooks, definition of done. Switch from compact to full (the user types `/dev-full` in a compact project, or a second surface or module would gain from parallel work): with the user's agreement, add the agents with the bootstrap (`--team full --backend … --frontend …`; existing files are kept), update `policy.team` and the registry tasks of `developer`, and record a `tech-` decision. Going from full to compact is the reverse: add `developer`, stop assigning tasks to the other implementation agents.
 
 ## Orchestrator (main session)
 

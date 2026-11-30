@@ -1,6 +1,6 @@
 # Templates — install map
 
-**Do not copy these by hand:** `scripts/bootstrap.py` installs them (Procedure A, step 4), never overwriting existing files, and fills `{{SKILL_DIR}}` (absolute folder of this skill) and `{{PYTHON}}` (the interpreter that works on this machine). Its report lists the other `{{PLACEHOLDERS}}`, which the orchestrator fills with the user. This table says where each template goes and what to adapt afterwards.
+**Do not copy these by hand:** `scripts/bootstrap.py` installs them (started by `/dev-full` or `/dev-compact`), never overwriting existing files, and fills `{{KIT_DIR}}` (`.claude/dev-orchestration`, the project's copy of the references and report templates the agents read; refresh it after a plugin update with `--update-kit`) and `{{PYTHON}}` (the interpreter that works on this machine). Its report lists the other `{{PLACEHOLDERS}}`, which the orchestrator fills with the user. This table says where each template goes and what to adapt afterwards.
 
 | Template | Destination | Installed | Adapt afterwards |
 |---|---|---|---|

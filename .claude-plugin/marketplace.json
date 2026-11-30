@@ -15,7 +15,7 @@
     {
       "name": "dev-orchestration",
       "source": "./plugins/dev-orchestration",
-      "description": "[Work in progress] Software development as a team of specialized subagents coordinated by the main session, with quality rules enforced by hooks and CI."
+      "description": "[Work in progress] Software development as a team of specialized subagents coordinated by the main session, with quality rules enforced by hooks and CI. Commands: /dev-full, /dev-compact."
     }
   ]
 }

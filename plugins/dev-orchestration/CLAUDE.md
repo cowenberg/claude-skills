@@ -4,20 +4,20 @@ Generic skill: organizes software development as a team of specialized subagents
 
 ## Structure
 - `.claude-plugin/plugin.json`: plugin manifest (listed in the `claude-skills` marketplace at the repository root).
-- `skills/dev-orchestration/SKILL.md`: short index — when to use, bootstrap procedure, request procedure, pointers.
-- `skills/dev-orchestration/references/`: roles, workflow, conflicts and enforcement, clean code, testing, performance, documentation (loaded only when needed).
-- `skills/dev-orchestration/scripts/`: `bootstrap.py` (installs the organization in a project), `smoke_test.py` (end-to-end check of the hooks in real Claude Code), and their tests.
-- `skills/dev-orchestration/templates/`: agent definitions, docs templates, registry, hooks and their tests, CI workflow, lint configs. `templates/README.md` maps each template to its destination in a project.
+- `skills/dev-full/SKILL.md`, `skills/dev-compact/SKILL.md`: the two manual commands (`disable-model-invocation: true`); short indexes with the two procedures for their team, linking to `shared/` through `${CLAUDE_PLUGIN_ROOT}`. Keep both in sync: they differ only by team.
+- `shared/references/`: roles, workflow, conflicts and enforcement, clean code, testing, performance, documentation (loaded only when needed).
+- `shared/scripts/`: `bootstrap.py` (installs the organization in a project, including a copy of the references in `.claude/dev-orchestration/`), `smoke_test.py` (hooks end to end in real Claude Code), `invocation_test.py` (the commands load their skill, nothing triggers automatically), and their tests.
+- `shared/templates/`: agent definitions, docs templates, registry, hooks and their tests, CI workflow, lint configs. `templates/README.md` maps each template to its destination in a project.
 - `README.md`: overview and installation.
 
 ## Rules
 - All content is in English (see the root `CLAUDE.md`); the skill tells the orchestrator to speak the user's language.
 - Keep the skill generic: no project, product, stack or user hard-coded.
-- SKILL.md stays a short index; details go to `references/`.
+- Each SKILL.md stays a short index; details go to `shared/references/`.
 - Hook scripts: Python standard library only, they must pass their own lint rules and tests:
-  - `python -m unittest discover -s skills/dev-orchestration/templates/hooks/tests` (run from this plugin folder);
-  - `python -m unittest discover -s skills/dev-orchestration/scripts/tests`;
-  - `ruff check --config skills/dev-orchestration/templates/lint/ruff.toml skills/dev-orchestration/templates/hooks skills/dev-orchestration/scripts`;
-  - after changing hooks, settings or agent templates: `python skills/dev-orchestration/scripts/smoke_test.py` (needs the `claude` CLI, costs a few cents).
+  - `python -m unittest discover -s shared/templates/hooks/tests` (run from this plugin folder);
+  - `python -m unittest discover -s shared/scripts/tests` (includes static checks of both skills);
+  - `ruff check --config shared/templates/lint/ruff.toml shared/templates/hooks shared/scripts`;
+  - after changing hooks, settings or agent templates: `python shared/scripts/smoke_test.py`; after changing a SKILL.md: `python shared/scripts/invocation_test.py` (both need the `claude` CLI and cost a few cents).
 - Check the current Claude Code docs (skills, subagents, hooks, settings) before changing formats.
 - On every change, bump `version` in `plugin.json` (stay in 0.x while work in progress), commit, `git push`. Users update with `/plugin marketplace update claude-skills`.

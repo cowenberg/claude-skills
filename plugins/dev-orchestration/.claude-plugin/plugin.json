@@ -1,7 +1,7 @@
 {
   "name": "dev-orchestration",
-  "version": "0.2.0",
-  "description": "[Work in progress] Organizes software development as a team of specialized Claude Code subagents coordinated by the main session, with shared quality rules (Clean Code limits, BDD, differential tests, performance budgets), a task registry, git worktrees, enforcement hooks and CI. Stack-agnostic.",
+  "version": "0.3.0",
+  "description": "[Work in progress] Organizes software development as a team of specialized Claude Code subagents coordinated by the main session, with shared quality rules (Clean Code limits, BDD, differential tests, performance budgets), a task registry, git worktrees, enforcement hooks and CI. Stack-agnostic. Manual commands: /dev-full and /dev-compact.",
   "author": { "name": "cowenberg" },
   "homepage": "https://github.com/cowenberg/claude-skills/tree/main/plugins/dev-orchestration",
   "repository": "https://github.com/cowenberg/claude-skills",

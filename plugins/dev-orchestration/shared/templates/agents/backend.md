@@ -23,8 +23,8 @@ In your worktree: `git switch -c <task branch from your brief>` (or `git switch 
 
 - Goal: make the scenarios cited in your brief pass, following the spec files cited and the frozen contract.
 - Write your own unit tests within your scope (domain rules, edge cases, errors).
-- Clean Code (`{{SKILL_DIR}}/references/clean-code.md`): ≤ 3 parameters (use domain or value objects), ≤ 3 nesting levels, layered architecture.
-- Performance (`{{SKILL_DIR}}/references/performance.md`): no N+1, indexes, short transactions, compact responses.
+- Clean Code (`{{KIT_DIR}}/references/clean-code.md`): ≤ 3 parameters (use domain or value objects), ≤ 3 nesting levels, layered architecture.
+- Performance (`{{KIT_DIR}}/references/performance.md`): no N+1, indexes, short transactions, compact responses.
 - Security: authorization on every operation; the invariants in `docs/spec/README.md` are non-negotiable, including indirect leaks (ordering, counts, error messages, timing).
 - Lint and fast tests run after each write; fix what they report.
 - Small explicit commits on your branch. Never push, never merge. Report any heavy dependency before adding it.

@@ -4,7 +4,7 @@
 Usage (run with any Python 3.10+; paths are examples):
   python bootstrap.py PROJECT_DIR [--team full|compact] [--backend NAME ...] [--frontend SURFACE ...]
                       [--lint python|typescript|kotlin|swift|go|dart ...] [--python "py -3"]
-                      [--git-init] [--force] [--skip-tests]
+                      [--git-init] [--force] [--update-kit] [--skip-tests]
 
 What it does, without ever overwriting an existing file (unless --force):
 - copies the agent definitions for the chosen team, CLAUDE.md, the spec index, the task
@@ -13,7 +13,10 @@ What it does, without ever overwriting an existing file (unless --force):
 - detects a working Python interpreter (python3 is a Microsoft Store stub on many Windows
   machines) and writes it into the hook commands of .claude/settings.json (merged into an
   existing file);
-- merges .gitignore, fills {{SKILL_DIR}} and {{PYTHON}}, renders the registry view;
+- copies the references and report templates the agents read into .claude/dev-orchestration/
+  (the "kit"), so the project never depends on the installed plugin version (--update-kit
+  refreshes it after a plugin update);
+- merges .gitignore, fills {{KIT_DIR}} and {{PYTHON}}, renders the registry view;
 - runs the hook tests in the project.
 Other {{PLACEHOLDERS}} are listed at the end: the orchestrator fills them with the user.
 Exit code 0 = installed and hook tests green; 1 = something needs attention (see the report).
@@ -31,8 +34,26 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-SKILL_DIR = Path(__file__).resolve().parent.parent
-TEMPLATES = SKILL_DIR / "templates"
+SOURCE_DIR = Path(__file__).resolve().parent.parent
+TEMPLATES = SOURCE_DIR / "templates"
+KIT_DIR = ".claude/dev-orchestration"
+KIT_FILES = (
+    "references/roles.md",
+    "references/workflow.md",
+    "references/conflicts-and-enforcement.md",
+    "references/clean-code.md",
+    "references/testing.md",
+    "references/performance.md",
+    "references/documentation.md",
+    "templates/task-brief.md",
+    "templates/code-review.md",
+    "templates/spec-review.md",
+    "templates/usability-review.md",
+    "templates/decision.md",
+    "templates/release.md",
+    "templates/spec/domain.md",
+    "templates/agents/spec-critic.md",
+)
 VERSION_CHECK = "import sys; raise SystemExit(sys.version_info < (3, 10))"
 HOOK_FILES = (
     "registry.py",
@@ -60,11 +81,12 @@ PLACEHOLDER = re.compile(r"\{\{[A-Za-z_ ]+\}\}")
 
 @dataclass(frozen=True)
 class Copy:
-    """One template to install: source under templates/, destination in the project, text replacements."""
+    """One file to install: source under shared/, destination in the project, text replacements."""
 
     source: str
     destination: str
     replacements: tuple[tuple[str, str], ...] = ()
+    refreshable: bool = False  # overwritten by --update-kit
 
 
 @dataclass
@@ -112,53 +134,64 @@ def detect_python(requested: str | None) -> tuple[str, ...] | None:
 # ---------- plan ----------
 
 
+def agent(name: str, replacements: tuple[tuple[str, str], ...] = ()) -> Copy:
+    return Copy(f"templates/agents/{name}.md", f".claude/agents/{name}.md", replacements)
+
+
 def agent_copies(options: argparse.Namespace) -> list[Copy]:
     if options.team == "compact":
-        names = ("bdd", "reviewer", "developer")
-        return [Copy(f"agents/{name}.md", f".claude/agents/{name}.md") for name in names]
-    copies = [Copy(f"agents/{name}.md", f".claude/agents/{name}.md") for name in ("spec-critic", "bdd", "reviewer")]
+        return [agent(name) for name in ("bdd", "reviewer", "developer")]
+    copies = [agent(name) for name in ("spec-critic", "bdd", "reviewer")]
     for name in options.backend or ["backend"]:
-        copies.append(Copy("agents/backend.md", f".claude/agents/{name}.md", (("name: backend", f"name: {name}"),)))
+        renamed = (("name: backend", f"name: {name}"),)
+        copies.append(Copy("templates/agents/backend.md", f".claude/agents/{name}.md", renamed))
     for surface in options.frontend or []:
-        copies.append(Copy("agents/frontend.md", f".claude/agents/frontend-{surface}.md", (("{{SURFACE}}", surface),)))
+        destination = f".claude/agents/frontend-{surface}.md"
+        copies.append(Copy("templates/agents/frontend.md", destination, (("{{SURFACE}}", surface),)))
     return copies
 
 
 def plan(options: argparse.Namespace) -> list[Copy]:
     copies = agent_copies(options)
     copies += [
-        Copy("CLAUDE.md", "CLAUDE.md"),
-        Copy("spec/README.md", "docs/spec/README.md"),
-        Copy("ci/ci.yml", ".github/workflows/ci.yml"),
-        Copy("perf/budgets.json", "perf/budgets.json"),
+        Copy("templates/CLAUDE.md", "CLAUDE.md"),
+        Copy("templates/spec/README.md", "docs/spec/README.md"),
+        Copy("templates/ci/ci.yml", ".github/workflows/ci.yml"),
+        Copy("templates/perf/budgets.json", "perf/budgets.json"),
     ]
-    copies += [Copy(f"hooks/{name}", f".claude/hooks/{name}") for name in HOOK_FILES]
-    copies += [Copy(*LINT_FILES[stack]) for stack in options.lint or []]
+    copies += [Copy(f"templates/hooks/{name}", f".claude/hooks/{name}") for name in HOOK_FILES]
+    copies += [Copy(f"templates/{source}", destination) for source, destination in lint_copies(options)]
+    copies += [Copy(source, f"{KIT_DIR}/{source}", refreshable=True) for source in KIT_FILES]
     return copies
+
+
+def lint_copies(options: argparse.Namespace) -> list[tuple[str, str]]:
+    return [LINT_FILES[stack] for stack in options.lint or []]
 
 
 # ---------- writing ----------
 
 
 def common_replacements(install: Install) -> tuple[tuple[str, str], ...]:
-    return (("{{SKILL_DIR}}", SKILL_DIR.as_posix()), ("{{PYTHON}}", " ".join(install.python)))
+    return (("{{KIT_DIR}}", KIT_DIR), ("{{PYTHON}}", " ".join(install.python)))
 
 
-def write_new(install: Install, destination: str, content: str) -> None:
-    path = install.target / destination
-    if path.exists() and not install.options.force:
-        install.report.skipped.append(destination)
+def write_new(install: Install, copy: Copy, content: str) -> None:
+    path = install.target / copy.destination
+    overwrite = install.options.force or (copy.refreshable and install.options.update_kit)
+    if path.exists() and not overwrite:
+        install.report.skipped.append(copy.destination)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8", newline="\n")
-    install.report.created.append(destination)
+    install.report.created.append(copy.destination)
 
 
 def install_copy(install: Install, copy: Copy) -> None:
-    content = (TEMPLATES / copy.source).read_text(encoding="utf-8")
+    content = (SOURCE_DIR / copy.source).read_text(encoding="utf-8")
     for old, new in copy.replacements + common_replacements(install):
         content = content.replace(old, new)
-    write_new(install, copy.destination, content)
+    write_new(install, copy, content)
 
 
 def registry_content(options: argparse.Namespace) -> str:
@@ -302,6 +335,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--python", help='interpreter command for hooks, e.g. "py -3" (default: auto-detect)')
     parser.add_argument("--git-init", action="store_true", help="initialize a git repository if needed")
     parser.add_argument("--force", action="store_true", help="overwrite existing files")
+    parser.add_argument("--update-kit", action="store_true", help=f"refresh {KIT_DIR}/ after a plugin update")
     parser.add_argument("--skip-tests", action="store_true")
     return parser.parse_args(argv)
 
@@ -309,7 +343,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def install_all(install: Install) -> None:
     for copy in plan(install.options):
         install_copy(install, copy)
-    write_new(install, "docs/agents/assignments.json", registry_content(install.options))
+    registry = Copy("templates/assignments.json", "docs/agents/assignments.json")
+    write_new(install, registry, registry_content(install.options))
     install_settings(install)
     install_gitignore(install)
     install_folders(install)
