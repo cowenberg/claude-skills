@@ -99,5 +99,40 @@ class DetailsTest(BootstrapTestCase):
         self.assertIn("not a git repository", result.stderr)
 
 
+class UpgradeTest(BootstrapTestCase):
+    def plugin_version(self) -> str:
+        manifest = SCRIPTS_DIR.parents[1] / ".claude-plugin" / "plugin.json"
+        return json.loads(manifest.read_text(encoding="utf-8"))["version"]
+
+    def test_version_is_recorded_and_checked(self) -> None:
+        self.bootstrap("--skip-tests")
+        self.assertEqual(self.read(".claude/dev-orchestration/VERSION").strip(), self.plugin_version())
+        self.assertIn("up to date", self.bootstrap("--check-version").stdout)
+
+    def test_upgrade_refreshes_plugin_files_only(self) -> None:
+        self.bootstrap("--skip-tests")
+        old_files = {
+            ".claude/hooks/scope_guard.py": "# old hook\n",
+            ".claude/dev-orchestration/references/roles.md": "old roles\n",
+            ".claude/dev-orchestration/VERSION": "0.0.1\n",
+        }
+        project_files = {
+            ".claude/hooks/quality.json": '{"on_write": [], "on_stop": [], "suites": {"lint": [["x"]]}}\n',
+            ".claude/agents/reviewer.md": "my adapted reviewer\n",
+            "CLAUDE.md": "my product\n",
+        }
+        for rel_path, content in {**old_files, **project_files}.items():
+            (self.target / rel_path).write_text(content, encoding="utf-8")
+        self.assertIn("upgrade available", self.bootstrap("--check-version").stdout)
+        result = self.bootstrap("--upgrade")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("hook tests: all green", result.stdout)
+        for rel_path, content in old_files.items():
+            self.assertNotEqual(self.read(rel_path), content, rel_path)
+        for rel_path, content in project_files.items():
+            self.assertEqual(self.read(rel_path), content, rel_path)
+        self.assertIn("up to date", self.bootstrap("--check-version").stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

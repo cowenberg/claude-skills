@@ -36,6 +36,12 @@
     "lint": [],
     "unit": [],
     "acceptance": [],
+    "coverage": [
+      [
+        "{python}",
+        ".claude/hooks/spec_coverage.py"
+      ]
+    ],
     "differential": [],
     "perf": [],
     "hooks": [

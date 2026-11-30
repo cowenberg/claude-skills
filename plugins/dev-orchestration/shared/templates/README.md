@@ -32,6 +32,8 @@
 | `usability-review.md` | `docs/ux/<screen>.md` | not copied (folder created) | written by frontend agents / developer |
 | `release.md` | `docs/releases/<version>.md` | not copied (folder created) | per test version |
 
+`.claude/dev-orchestration/VERSION` records the plugin version; `bootstrap.py <project> --check-version` compares it with the installed plugin, and `--upgrade` refreshes the kit and the hook scripts without touching project files.
+
 The bootstrap also creates `docs/decisions/`, `docs/reviews/spec/`, `docs/reviews/code/`, `docs/ux/`, `docs/releases/`, `spikes/` and renders `docs/agents/assignments.md`.
 
 `features/`, `tests/acceptance/` and `tests/differential/` (BDD framework, differential harness) are set up by the **bdd agent** in a first `tooling` task (already in the registry as T1): the scope guard blocks the orchestrator there on purpose.

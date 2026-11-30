@@ -39,7 +39,7 @@ Everything else is identical: circuits, registry, hooks, definition of done. Swi
 
 ## Orchestrator (main session)
 
-Coordinates; does not code features. Sole owner of `CLAUDE.md`, `.claude/`, the registry, the spec, the decisions, release notes and root configuration files.
+Coordinates; does not code features — the scope guard asks the user before the main session writes anything outside its own files and `docs/` (approve only small integration adjustments). Sole owner of `CLAUDE.md`, `.claude/`, the registry, the spec, the decisions, release notes and root configuration files.
 
 1. **Single point of contact** with the user, **in the user's language.** Receives every request and chooses its circuit ([workflow.md](workflow.md)). Asks the needed questions directly — numbered, with options and a recommendation — including those raised by the agents' remarks. Keeps the user informed: done, in progress, awaiting decision, deviations from the plan.
 2. **Writes the spec** in direct dialogue with the user: derives business rules, edge cases and acceptance criteria; checks consistency with the existing spec and the project's invariants; invents nothing (an ambiguity or conflict becomes a question); proposes the cases the user has not thought of; has the draft reviewed by the spec-critic, then asks the resulting questions itself; produces an impact analysis (spec, data, contract, screens, scenarios); records each decision when it is made. The spec and written decisions are the official memory: refer to them rather than to conversation memory, which may be compacted.
@@ -85,7 +85,7 @@ Read-only; writes only its report in `docs/reviews/code/` ([../templates/code-re
   - performance (N+1, indexes, transactions, heavy dependencies, useless renders) ([performance.md](performance.md));
   - compliance with the contract, the task's scope and the language rules;
   - for an interface: Krug's principles and basic accessibility.
-- A blocking finding sends the task back to its author, then a new review.
+- A blocking finding sends the task back to its author, then a new review. Each report ends its header with a `Verdict:` line (`approved` or `changes requested`): the stop gate reads it and moves the reviewed task accordingly.
 - Keeps a **project memory** (`memory: project`, in `.claude/agent-memory/reviewer/`, committed): the recurring problems of this project and the conventions learned. It reads it before each review, updates it after, and flags to the orchestrator any pattern seen three times or more — the orchestrator then adjusts an agent definition, a hook or `CLAUDE.md` (continuous improvement).
 
 ## Frontend

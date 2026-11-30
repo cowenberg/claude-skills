@@ -175,13 +175,20 @@ class ScopeGuardTest(ProjectTestCase):
 
     def test_orchestrator_writes_spec_but_not_scenarios(self) -> None:
         self.assert_allowed("docs/spec/lists.md", None)
-        self.assert_allowed("src/api/list.py", None)
+        self.assert_allowed("CLAUDE.md", None)
         self.assert_blocked("tests/acceptance/steps.py", None, "bdd agent")
+
+    def test_orchestrator_is_asked_before_writing_code(self) -> None:
+        result = self.run_script("scope_guard.py", self.write_event("src/api/list.py", None))
+        self.assertEqual(result.code, 0)
+        output = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(output["permissionDecision"], "ask")
+        self.assertIn("does not code features", output["permissionDecisionReason"])
 
     def test_missing_registry_blocks_agents_only(self) -> None:
         (self.root / reg.REGISTRY_PATH).unlink()
         self.assert_blocked("src/api/list.py", "backend", "cannot be read")
-        self.assert_allowed("src/api/list.py", None)
+        self.assert_allowed("docs/spec/lists.md", None)
 
     def test_policy_can_add_an_acceptance_agent(self) -> None:
         bdd_task = dict(BACKEND_TASK, agent="bdd-mobile", write_paths=["features/**"])
@@ -539,9 +546,11 @@ class StopGateTest(ProjectTestCase):
         git(self.worktree, "add", rel_path)
         git(self.worktree, "commit", "-q", "-m", f"Add {rel_path}")
 
-    def stop(self, message: str, agent: str = "backend") -> HookResult:
+    def stop(self, message: str, agent: str = "backend", transcript: Path | None = None) -> HookResult:
         event = {"hook_event_name": "SubagentStop", "agent_type": agent, "agent_id": f"id-{agent}"}
         event["last_assistant_message"] = message
+        if transcript:
+            event["agent_transcript_path"] = str(transcript)
         return self.run_script("subagent_stop_gate.py", event)
 
     def refusal(self, result: HookResult) -> str | None:
@@ -604,10 +613,78 @@ class StopGateTest(ProjectTestCase):
         report = self.root / "docs/reviews/code/T1.md"
         report.parent.mkdir(parents=True, exist_ok=True)
         report.write_text("# Code review\n\nLooks fine.\n", encoding="utf-8")
-        self.assertIn("no verdict", self.refusal(self.stop("Task R1 — DONE", agent="reviewer")))
+        self.assertIn("no 'Verdict:' line", self.refusal(self.stop("Task R1 — DONE", agent="reviewer")))
+        report.write_text("**Verdict:** {{approved | changes requested}}\n", encoding="utf-8")
+        self.assertIn("no 'Verdict:' line", self.refusal(self.stop("Task R1 — DONE", agent="reviewer")))
         report.write_text("# Code review\n\n**Verdict:** approved\n", encoding="utf-8")
         self.assertIsNone(self.refusal(self.stop("Task R1 — DONE", agent="reviewer")))
         self.assertEqual(self.status("R1"), "done")
+
+    def review_round(self, verdict: str, reviewed_status: str) -> None:
+        tasks = [dict(BACKEND_TASK, status=reviewed_status), dict(REVIEW_TASK, reviews="T1")]
+        self.write_registry(tasks)
+        report = self.root / "docs/reviews/code/T1.md"
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(f"# Code review\n\n**Verdict:** {verdict}\n", encoding="utf-8")
+        self.assertIsNone(self.refusal(self.stop("Task R1 — DONE", agent="reviewer")))
+
+    def test_changes_requested_sends_the_task_back(self) -> None:
+        self.review_round("changes requested", "in_review")
+        self.assertEqual(self.status("T1"), "changes_requested")
+        task = next(t for t in reg.load_registry(self.root)["tasks"] if t["id"] == "T1")
+        self.assertIn("docs/reviews/code/T1.md", task["reports"])
+
+    def test_approval_marks_the_task_ready_to_integrate(self) -> None:
+        self.review_round("approved", "in_review")
+        self.assertEqual(self.status("T1"), "approved")
+
+    def test_an_approval_does_not_cancel_a_change_request(self) -> None:
+        self.review_round("approved", "changes_requested")
+        self.assertEqual(self.status("T1"), "changes_requested")
+
+    def test_token_usage_is_recorded_per_run(self) -> None:
+        def assistant(message_id: str, seconds: int, usage: dict) -> str:
+            message = {"id": message_id, "model": "claude-sonnet-5-5", "usage": usage}
+            entry = {"type": "assistant", "timestamp": f"2026-01-01T10:00:{seconds:02d}Z", "message": message}
+            return json.dumps(entry)
+
+        lines = [
+            assistant("m1", 0, {"input_tokens": 100, "output_tokens": 10, "cache_read_input_tokens": 1000}),
+            assistant("m1", 1, {"input_tokens": 100, "output_tokens": 20, "cache_read_input_tokens": 1000}),
+            assistant("m2", 42, {"input_tokens": 50, "output_tokens": 30, "cache_creation_input_tokens": 500}),
+        ]
+        transcript = Path(self._wt_parent.name) / "agent.jsonl"
+        transcript.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self.stop("Task T1 — BLOCKED: waiting for a decision", transcript=transcript)
+        task = next(t for t in reg.load_registry(self.root)["tasks"] if t["id"] == "T1")
+        expected = {"input": 150, "output": 50, "cache_read": 1000, "cache_write": 500, "seconds": 42}
+        self.assertEqual({k: task["usage"]["id-backend"][k] for k in expected}, expected)
+        report = self.run_script("registry_tool.py", {}, "usage")
+        self.assertIn("T1 (backend, claude-sonnet-5-5): 1.6k in / 50 out, 42 s", report.stdout)
+
+
+class SpecCoverageTest(ProjectTestCase):
+    def write(self, rel_path: str, content: str) -> None:
+        path = self.root / rel_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def test_missing_and_unknown_tags(self) -> None:
+        self.write("docs/spec/README.md", "| Id | Invariant |\n|---|---|\n| INV-1 | Hidden data stays hidden |\n")
+        self.write("docs/spec/lists.md", "## Rules\n\n- **R1** — Create a list.\n- **R2** — Delete a list.\n")
+        self.write(
+            "features/lists.feature", "@spec-lists-R1 @inv-1\nScenario: create\n\n@spec-lists-R9\nScenario: old\n"
+        )
+        result = self.run_script("spec_coverage.py", {})
+        self.assertEqual(result.code, 1)
+        self.assertIn("MISSING no scenario tagged @spec-lists-R2", result.stderr)
+        self.assertIn("UNKNOWN @spec-lists-R9", result.stderr)
+        self.assertIn("2/3", result.stdout)
+
+    def test_full_coverage_passes(self) -> None:
+        self.write("docs/spec/lists.md", "- **R1** — Create a list.\n")
+        self.write("features/lists.feature", "@spec-lists-r1\nScenario: create\n")
+        self.assertEqual(self.run_script("spec_coverage.py", {}).code, 0)
 
 
 class BudgetTest(unittest.TestCase):

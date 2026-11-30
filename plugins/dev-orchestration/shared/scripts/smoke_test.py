@@ -168,7 +168,10 @@ def subagent_scenario(target: Run, results: Results) -> None:
 
 def stop_gate_checks(target: Run, results: Results, output: str) -> None:
     registry = json.loads((target.project / "docs/agents/assignments.json").read_text(encoding="utf-8"))
-    status = next(task["status"] for task in registry["tasks"] if task["id"] == "T2")
+    task = next(task for task in registry["tasks"] if task["id"] == "T2")
+    status = task["status"]
+    runs = list((task.get("usage") or {}).values())
+    results.check(any(run.get("output", 0) > 0 for run in runs), f"stop gate: token usage recorded ({runs})")
     commits = run(["git", "rev-list", "--count", f"main..{BRANCH}"], target.project).stdout.strip()
     results.check("You cannot hand back yet" in output, "stop gate: the subagent was sent back before committing")
     results.check(commits not in ("", "0"), "stop gate: the subagent committed its work after being sent back")

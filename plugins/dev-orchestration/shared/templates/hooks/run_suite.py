@@ -3,7 +3,8 @@
 
 Usage: python .claude/hooks/run_suite.py <suite>|all
 
-Suites: lint, unit, acceptance, differential, perf (and any the project adds).
+Suites: lint, unit, acceptance, coverage (spec rules covered by scenarios), differential, perf,
+hooks (and any the project adds).
 "all" runs every suite in the order of SUITE_ORDER, then the others.
 Each suite is a list of commands (lists of strings) run from the project root.
 "{python}" in a command is the interpreter running this script.
@@ -22,7 +23,7 @@ from pathlib import Path
 import registry as reg
 
 QUALITY_CONFIG = ".claude/hooks/quality.json"
-SUITE_ORDER = ("lint", "unit", "acceptance", "differential", "perf")
+SUITE_ORDER = ("lint", "unit", "acceptance", "coverage", "differential", "perf")
 
 
 def load_suites(root: Path) -> dict[str, list[list[str]]]:

@@ -13,7 +13,7 @@
 2. **Step definitions** — written once the contract is frozen, binding the scenarios to the API or UI.
 
 - The scenarios are the **source of truth for behavior**. Implementation agents make them pass and never edit them; if one looks wrong, they report it.
-- Each scenario cites the spec rule it covers (tag such as `@spec-lists-R3`), so coverage gaps are visible.
+- Each scenario cites the spec rule it covers (tag `@spec-<domain>-R<n>`, invariants `@inv-<n>`). `spec_coverage.py` (suite `coverage`, in CI) fails when a rule or invariant has no scenario, or when a tag points to a rule that no longer exists.
 - The spec-critic reviews each batch of scenarios against the spec.
 - Choose tooling by stack and check its current docs: for example pytest-bdd (Python), Cucumber/`@cucumber/cucumber` or playwright-bdd (JS/TS), Playwright for web end-to-end, the end-to-end tool suited to the mobile stack (for example Flutter `integration_test`, Maestro, Detox). Link each end-to-end journey explicitly to the scenario it implements.
 

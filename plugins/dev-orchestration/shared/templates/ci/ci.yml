@@ -59,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [lint, unit, acceptance, differential, perf]
+        suite: [lint, unit, acceptance, coverage, differential, perf]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

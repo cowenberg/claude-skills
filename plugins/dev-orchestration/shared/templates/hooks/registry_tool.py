@@ -4,7 +4,7 @@
 Commands that change the registry (they validate, save and re-render the view):
   add --title T --agent A --model M --rationale R --circuit C --path GLOB [--path ...]
       [--id ID] [--kind K] [--effort E] [--branch B | --no-branch] [--spec F] [--scenario F]
-      [--depends-on ID] [--notes N]   add a task (status planned; branch task/<id>-<slug> by default)
+      [--depends-on ID] [--reviews ID] [--notes N]   add a task (status planned; branch task/<id>-<slug> by default)
   start TASK_ID                  overlap check, then status in_progress
   status TASK_ID STATUS [--report PATH]   change status (overlap check when it reserves paths)
 
@@ -14,6 +14,7 @@ Read-only commands:
   ready                          planned tasks that can start now, together, in parallel: dependencies
                                  done, no path overlap with reserving tasks nor with each other
   render [--check]               write docs/agents/assignments.md from the JSON (--check: fail if stale)
+  usage [--task ID]              tokens and time spent per task (recorded by the stop gate), with totals
   check-branch [--task ID]       check every file changed on a branch is inside its task's scope
                [--branch REF] [--base REF]
 
@@ -33,7 +34,7 @@ import registry as reg
 MARKDOWN_PATH = "docs/agents/assignments.md"
 REQUIRED_FIELDS = ("id", "title", "agent", "model", "model_rationale", "circuit", "status", "write_paths")
 WRITE_COMMANDS = frozenset({"add", "start", "status"})
-COLUMNS = ("ID", "Title", "Agent", "Model (why)", "Circuit", "Status", "Branch", "Write paths", "Links")
+COLUMNS = ("ID", "Title", "Agent", "Model (why)", "Circuit", "Status", "Branch", "Write paths", "Tokens", "Links")
 
 
 def load(args: argparse.Namespace) -> dict:
@@ -122,6 +123,34 @@ def cell(value) -> str:
     return str(value or "").replace("|", "\\|").replace("\n", " ")
 
 
+def thousands(value: int) -> str:
+    return f"{value / 1000:.1f}k" if value >= 1000 else str(value)
+
+
+def tokens_cell(task: dict) -> str:
+    if not task.get("usage"):
+        return ""
+    totals = reg.usage_totals(task)
+    read = totals["input"] + totals["cache_read"] + totals["cache_write"]
+    return f"{thousands(read)} in / {thousands(totals['output'])} out"
+
+
+def usage_report(registry: dict, args: argparse.Namespace) -> list[str]:
+    tasks = [t for t in registry["tasks"] if t.get("usage") and args.task in (None, t.get("id"))]
+    grand = dict.fromkeys(reg.USAGE_KEYS, 0)
+    for task in tasks:
+        totals = reg.usage_totals(task)
+        models = ", ".join(sorted({run.get("model", "?") for run in task["usage"].values()}))
+        print(
+            f"[registry] {task.get('id')} ({task.get('agent')}, {models}): {tokens_cell(task)}, {totals['seconds']} s"
+        )
+        grand = {key: grand[key] + totals[key] for key in grand}
+    read = grand["input"] + grand["cache_read"] + grand["cache_write"]
+    summary = f"{thousands(read)} in / {thousands(grand['output'])} out, {grand['seconds']} s"
+    print(f"[registry] total for {len(tasks)} task(s): {summary}")
+    return []
+
+
 def row(task: dict) -> str:
     links = (task.get("spec") or []) + (task.get("reports") or [])
     values = (
@@ -133,6 +162,7 @@ def row(task: dict) -> str:
         task.get("status"),
         task.get("branch"),
         task.get("write_paths"),
+        tokens_cell(task),
         links,
     )
     return "| " + " | ".join(cell(v) for v in values) + " |"
@@ -207,6 +237,7 @@ def add_task(registry: dict, args: argparse.Namespace) -> list[str]:
         "write_paths": args.path,
         "status": "planned",
         "depends_on": args.depends_on or [],
+        "reviews": args.reviews,
         "spec": args.spec or [],
         "scenarios": args.scenario or [],
         "reports": [],
@@ -268,7 +299,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         add.add_argument(name, required=True)
     add.add_argument("--circuit", required=True, choices=sorted(reg.CIRCUITS))
     add.add_argument("--path", action="append", required=True, help="write path glob (repeatable)")
-    for name in ("--id", "--kind", "--effort", "--branch", "--notes"):
+    for name in ("--id", "--kind", "--effort", "--branch", "--notes", "--reviews"):
         add.add_argument(name)
     add.add_argument("--no-branch", action="store_true", help="read-only task run in the main checkout")
     for name in ("--spec", "--scenario", "--depends-on"):
@@ -282,6 +313,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     start = commands.add_parser("can-start")
     start.add_argument("task_id")
     commands.add_parser("ready")
+    usage = commands.add_parser("usage")
+    usage.add_argument("--task")
     render_parser = commands.add_parser("render")
     render_parser.add_argument("--check", action="store_true")
     branch = commands.add_parser("check-branch")
@@ -300,6 +333,7 @@ def dispatch(registry: dict, args: argparse.Namespace) -> list[str]:
         "status": lambda: set_status(registry, args),
         "can-start": lambda: can_start(registry, args.task_id),
         "ready": lambda: ready(registry),
+        "usage": lambda: usage_report(registry, args),
         "render": lambda: render(registry, args.check),
         "check-branch": lambda: check_branch(registry, args),
     }

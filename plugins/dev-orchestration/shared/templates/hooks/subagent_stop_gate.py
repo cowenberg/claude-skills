@@ -10,12 +10,18 @@ The agent's final report must start with `Task <id> — DONE` or `Task <id> — 
   each changed file (lint) and the "on_stop" checks (unit tests of the touched modules).
   Success → the task goes to `in_review` in the registry.
 - DONE, task without a branch (reviewer, spec-critic): each report file of the task exists and
-  states a verdict. Success → the task goes to `done`.
+  states a verdict on a "Verdict:" line. Success → the task goes to `done`; when the review task
+  names the task it reviews ("reviews"), that task follows the verdict: "changes requested" /
+  "not ready" → `changes_requested` (always wins), "approved" / "ready to stabilize" → `approved`
+  (only while it is still `in_review`, so one approval cannot cancel another review's request).
 
 When a check fails, the agent is kept running with the list of problems as its next instruction
 (JSON decision "block"). After MAX_RETRIES refusals for the same agent run, it is let go, the
 task is set to `blocked` with the reasons in its notes, and the orchestrator decides.
 Agents that have no task in the registry (built-in agents such as Explore) are not checked.
+
+Every stop of a team agent also records its token usage and duration in the task's "usage"
+(one entry per agent run, read from the subagent transcript), for registry_tool.py usage.
 """
 
 from __future__ import annotations
@@ -26,6 +32,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import post_write_check
@@ -33,11 +40,19 @@ import registry as reg
 import registry_tool
 
 MAX_RETRIES = 3
+USAGE_FIELDS = (
+    ("input", "input_tokens"),
+    ("output", "output_tokens"),
+    ("cache_read", "cache_read_input_tokens"),
+    ("cache_write", "cache_creation_input_tokens"),
+)
 STATE_DIR = ".claude/hooks/.state"
 MAX_OUTPUT = 3000
 DASHES = chr(0x2013) + chr(0x2014)  # en dash, em dash
 HEADER = re.compile(rf"Task\s+([A-Za-z]+-?\d+)\s*(?:[{DASHES}]|-{{1,2}}|:)\s*(DONE|BLOCKED)\b", re.IGNORECASE)
-VERDICT = re.compile(r"approved|changes requested|ready to stabilize|not ready", re.IGNORECASE)
+# "**Verdict:** approved" counts; the unfilled template "Verdict: {{approved | changes requested}}" does not.
+VERDICT = re.compile(r"verdict[*:\s]*(approved|changes requested|ready to stabilize|not ready)", re.IGNORECASE)
+NEGATIVE_VERDICTS = frozenset({"changes requested", "not ready"})
 HEADER_HELP = (
     "Start your final report with exactly one of these lines: `Task <id> — DONE` (work finished, committed, "
     "checks green) or `Task <id> — BLOCKED: <reason>` (you need a decision or a change outside your scope)."
@@ -51,6 +66,7 @@ class Stop:
     agent: str
     agent_id: str
     message: str
+    transcript: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -165,15 +181,22 @@ def implementation_problems(gate: Gate, task: dict) -> list[str]:
 # ---------- checks for read-only tasks ----------
 
 
+def report_paths(task: dict) -> list[str]:
+    return [path for path in task.get("write_paths") or [] if "*" not in path and "?" not in path]
+
+
+def verdict_of(path: Path) -> str | None:
+    match = VERDICT.search(path.read_text(encoding="utf-8")) if path.is_file() else None
+    return match.group(1).lower() if match else None
+
+
 def report_problems(gate: Gate, task: dict) -> list[str]:
-    reports = [path for path in task.get("write_paths") or [] if "*" not in path and "?" not in path]
     problems = []
-    for rel_path in reports:
-        path = gate.root / rel_path
-        if not path.is_file():
+    for rel_path in report_paths(task):
+        if not (gate.root / rel_path).is_file():
             problems.append(f"report {rel_path} is missing")
-        elif not VERDICT.search(path.read_text(encoding="utf-8")):
-            problems.append(f"report {rel_path} states no verdict (approved / changes requested)")
+        elif verdict_of(gate.root / rel_path) is None:
+            problems.append(f"report {rel_path} has no 'Verdict:' line (approved / changes requested)")
     return problems
 
 
@@ -198,7 +221,11 @@ def update_task(root: Path, task_id: str, changes: dict) -> None:
         registry = reg.load_registry(root)
         task = next(t for t in registry["tasks"] if t.get("id") == task_id)
         note = changes.pop("note", None)
+        reports = changes.pop("add_reports", [])
+        if changes.pop("only_if_status", task.get("status")) != task.get("status"):
+            changes.pop("status", None)
         task.update(changes)
+        task["reports"] = list(dict.fromkeys([*(task.get("reports") or []), *reports]))
         if note:
             task["notes"] = f"{task.get('notes', '')}\n{note}".strip()
         reg.save_registry(root, registry)
@@ -228,6 +255,19 @@ def finish(stop: Stop, task: dict, root: Path) -> None:
     if parse_header(stop.message)[1] == "BLOCKED":
         return
     update_task(root, task["id"], {"status": "in_review" if task.get("branch") else "done"})
+    if task.get("reviews"):
+        apply_verdict(root, task)
+
+
+def apply_verdict(root: Path, review: dict) -> None:
+    reports = report_paths(review)
+    verdicts = {verdict_of(root / path) for path in reports}
+    changes: dict = {"add_reports": reports}
+    if verdicts & NEGATIVE_VERDICTS:
+        changes["status"] = "changes_requested"
+    else:
+        changes.update(status="approved", only_if_status="in_review")
+    update_task(root, review["reviews"], changes)
 
 
 def give_up(stop: Stop, task: dict | None, problems: list[str]) -> int:
@@ -245,9 +285,48 @@ def refuse(problems: list[str]) -> int:
     return 0
 
 
+def transcript_usage(path: Path) -> dict | None:
+    """Token totals of one agent run, from its JSONL transcript (messages de-duplicated by id)."""
+    messages: dict[str, dict] = {}
+    stamps: list[datetime] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        entry = json.loads(line) if line.startswith("{") else {}
+        if entry.get("timestamp"):
+            stamps.append(datetime.fromisoformat(entry["timestamp"].replace("Z", "+00:00")))
+        message = entry.get("message") or {}
+        if entry.get("type") == "assistant" and message.get("usage"):
+            messages[message.get("id") or str(len(messages))] = message
+    if not messages:
+        return None
+    usages = [m["usage"] for m in messages.values()]
+    return {
+        "model": sorted({m.get("model", "?") for m in messages.values()})[-1],
+        **{key: sum(u.get(field, 0) or 0 for u in usages) for key, field in USAGE_FIELDS},
+        "seconds": round((max(stamps) - min(stamps)).total_seconds()) if stamps else 0,
+    }
+
+
+def record_usage(root: Path, task: dict, stop: Stop) -> None:
+    if stop.transcript is None or not stop.transcript.is_file():
+        return
+    try:
+        usage = transcript_usage(stop.transcript)
+    except (OSError, ValueError):
+        return
+    if usage is None:
+        return
+    with reg.registry_lock(root):
+        registry = reg.load_registry(root)
+        target = next(t for t in registry["tasks"] if t.get("id") == task["id"])
+        target.setdefault("usage", {})[stop.agent_id or stop.agent] = usage
+        reg.save_registry(root, registry)
+
+
 def decide(stop: Stop, registry: dict) -> int:
     root = reg.project_dir()
     task, problems = problems_for(stop, registry, root)
+    if task is not None:
+        record_usage(root, task, stop)
     if not problems:
         finish(stop, task, root)
         return 0
@@ -265,7 +344,8 @@ def main() -> int:
     agent = event.get("agent_type")
     if not agent or not is_team_agent(registry, agent) or shutil.which("git") is None:
         return 0
-    stop = Stop(agent, str(event.get("agent_id") or ""), str(event.get("last_assistant_message") or ""))
+    transcript = Path(event["agent_transcript_path"]) if event.get("agent_transcript_path") else None
+    stop = Stop(agent, str(event.get("agent_id") or ""), str(event.get("last_assistant_message") or ""), transcript)
     return decide(stop, registry)
 
 

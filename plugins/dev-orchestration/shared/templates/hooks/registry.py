@@ -32,7 +32,7 @@ LOCK_PATH = REGISTRY_PATH + ".lock"
 LOCK_TIMEOUT_S = 20.0
 
 WRITING_STATUSES = frozenset({"in_progress", "changes_requested"})
-RESERVING_STATUSES = frozenset({"in_progress", "in_review", "changes_requested", "blocked"})
+RESERVING_STATUSES = frozenset({"in_progress", "in_review", "changes_requested", "approved", "blocked"})
 ALL_STATUSES = RESERVING_STATUSES | {"planned", "done", "cancelled"}
 CIRCUITS = frozenset({"full", "light", "express"})
 
@@ -48,6 +48,7 @@ DEFAULT_POLICY = {
         "docs/releases/**",
         "perf/budgets.json",
     ],
+    "orchestrator_free_paths": ["docs/**"],
     "acceptance_paths": ["features/**", "tests/acceptance/**", "tests/differential/**"],
     "acceptance_agents": ["bdd"],
     "role_write_roots": {
@@ -154,6 +155,15 @@ def save_registry(root: Path, registry: dict) -> None:
     """Write the registry JSON (call inside registry_lock)."""
     text = json.dumps(registry, indent=2, ensure_ascii=False) + "\n"
     (root / REGISTRY_PATH).write_text(text, encoding="utf-8", newline="\n")
+
+
+USAGE_KEYS = ("input", "output", "cache_read", "cache_write", "seconds")
+
+
+def usage_totals(task: dict) -> dict[str, int]:
+    """Sum of the token usage recorded for every agent run of a task."""
+    runs = (task.get("usage") or {}).values()
+    return {key: sum(run.get(key, 0) for run in runs) for key in USAGE_KEYS}
 
 
 def policy_of(registry: dict | None) -> dict:

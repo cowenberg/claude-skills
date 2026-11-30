@@ -4,7 +4,9 @@
 Usage (run it with the Python 3.10+ that works on this machine: python, py -3 or python3):
   python bootstrap.py PROJECT_DIR [--team full|small] [--backend NAME ...] [--frontend SURFACE ...]
                       [--lint python|typescript|kotlin|swift|go|dart ...]
-                      [--git-init] [--force] [--update-kit] [--skip-tests]
+                      [--git-init] [--force] [--skip-tests]
+  python bootstrap.py PROJECT_DIR --check-version   compare the project's kit with this plugin
+  python bootstrap.py PROJECT_DIR --upgrade         bring an installed project up to this plugin version
 
 What it does, without ever overwriting an existing file (unless --force):
 - copies the agent definitions for the chosen team, CLAUDE.md, the spec index, the task
@@ -14,11 +16,15 @@ What it does, without ever overwriting an existing file (unless --force):
   interpreter as this script: they go to .claude/settings.local.json (never committed) with
   that interpreter's absolute path; .claude/settings.json only gets shared permissions;
 - copies the references and report templates the agents read into .claude/dev-orchestration/
-  (the "kit"), so the project never depends on the installed plugin version (--update-kit
-  refreshes it after a plugin update);
+  (the "kit"), so the project never depends on the installed plugin version, and records
+  the plugin version in .claude/dev-orchestration/VERSION;
 - merges .gitignore, fills {{KIT_DIR}}, renders the registry view;
 - runs the hook tests in the project.
 Other {{PLACEHOLDERS}} are listed at the end: the orchestrator fills them with the user.
+
+--upgrade refreshes what the plugin owns — the kit, the hook scripts and their tests — writes the
+new VERSION, re-wires the hooks and runs their tests. It never touches what the project owns:
+agent definitions, CLAUDE.md, spec, registry, quality.json, CI, lint configs.
 Exit code 0 = installed and hook tests green; 1 = something needs attention (see the report).
 """
 
@@ -36,6 +42,8 @@ from pathlib import Path
 SOURCE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES = SOURCE_DIR / "templates"
 KIT_DIR = ".claude/dev-orchestration"
+VERSION_FILE = f"{KIT_DIR}/VERSION"
+PROJECT_OWNED_HOOK_FILES = frozenset({"quality.json"})  # adapted to the stack: never refreshed
 KIT_FILES = (
     "references/roles.md",
     "references/workflow.md",
@@ -66,6 +74,7 @@ HOOK_FILES = (
     "registry_tool.py",
     "run_suite.py",
     "check_budgets.py",
+    "spec_coverage.py",
     "quality.json",
     "tests/test_hooks.py",
 )
@@ -136,7 +145,10 @@ def plan(options: argparse.Namespace) -> list[Copy]:
         Copy("templates/ci/ci.yml", ".github/workflows/ci.yml"),
         Copy("templates/perf/budgets.json", "perf/budgets.json"),
     ]
-    copies += [Copy(f"templates/hooks/{name}", f".claude/hooks/{name}") for name in HOOK_FILES]
+    copies += [
+        Copy(f"templates/hooks/{name}", f".claude/hooks/{name}", refreshable=name not in PROJECT_OWNED_HOOK_FILES)
+        for name in HOOK_FILES
+    ]
     copies += [Copy(f"templates/{source}", destination) for source, destination in lint_copies(options)]
     copies += [Copy(source, f"{KIT_DIR}/{source}", refreshable=True) for source in KIT_FILES]
     return copies
@@ -155,13 +167,32 @@ def common_replacements(install: Install) -> tuple[tuple[str, str], ...]:
 
 def write_new(install: Install, copy: Copy, content: str) -> None:
     path = install.target / copy.destination
-    overwrite = install.options.force or (copy.refreshable and install.options.update_kit)
+    overwrite = install.options.force or (copy.refreshable and install.options.upgrade)
     if path.exists() and not overwrite:
         install.report.skipped.append(copy.destination)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8", newline="\n")
     install.report.created.append(copy.destination)
+
+
+def plugin_version() -> str:
+    manifest = SOURCE_DIR.parent / ".claude-plugin" / "plugin.json"
+    return json.loads(manifest.read_text(encoding="utf-8"))["version"] if manifest.exists() else "unknown"
+
+
+def project_version(target: Path) -> str | None:
+    path = target / VERSION_FILE
+    return path.read_text(encoding="utf-8").strip() if path.exists() else None
+
+
+def version_status(target: Path) -> str:
+    installed, current = project_version(target), plugin_version()
+    if installed is None:
+        return f"no version recorded in {VERSION_FILE}: run --upgrade to bring the project to {current}"
+    if installed == current:
+        return f"up to date ({current})"
+    return f"project kit {installed}, plugin {current}: upgrade available (run --upgrade)"
 
 
 def install_copy(install: Install, copy: Copy) -> None:
@@ -281,7 +312,8 @@ def remaining_placeholders(install: Install) -> dict[str, list[str]]:
 def print_report(install: Install) -> None:
     report = install.report
     print(f"[bootstrap] project: {install.target}")
-    print(f"[bootstrap] team: {install.options.team}; hook interpreter: {sys.executable}")
+    print(f"[bootstrap] plugin version {plugin_version()}; team: {install.options.team}")
+    print(f"[bootstrap] hook interpreter: {sys.executable}")
     print(f"[bootstrap] created ({len(report.created)}): " + ", ".join(report.created))
     if report.skipped:
         print(f"[bootstrap] kept existing ({len(report.skipped)}): " + ", ".join(report.skipped))
@@ -305,7 +337,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--lint", action="append", choices=sorted(LINT_FILES))
     parser.add_argument("--git-init", action="store_true", help="initialize a git repository if needed")
     parser.add_argument("--force", action="store_true", help="overwrite existing files")
-    parser.add_argument("--update-kit", action="store_true", help=f"refresh {KIT_DIR}/ after a plugin update")
+    parser.add_argument("--upgrade", action="store_true", help="refresh the kit and hook scripts to this version")
+    parser.add_argument("--check-version", action="store_true", help="only compare versions, change nothing")
     parser.add_argument("--skip-tests", action="store_true")
     return parser.parse_args(argv)
 
@@ -319,6 +352,13 @@ def install_all(install: Install) -> None:
     wire_hooks(install)
     install_gitignore(install)
     install_folders(install)
+    write_new(install, Copy("", VERSION_FILE, refreshable=True), plugin_version() + "\n")
+    if install.options.upgrade:
+        install.report.notes.append(
+            "upgrade: kit and hook scripts refreshed; agent definitions, CLAUDE.md, spec, registry, "
+            "quality.json, CI and lint configs were not changed: compare them with the new templates "
+            "when the plugin's release notes mention them"
+        )
     finish(install)
 
 
@@ -327,6 +367,9 @@ def main(argv: list[str]) -> int:
     if sys.version_info < MINIMUM_PYTHON:
         print("[bootstrap] Python 3.10+ is needed: run this script with python, py -3 or python3", file=sys.stderr)
         return 1
+    if options.check_version:
+        print(f"[bootstrap] {version_status(options.target.resolve())}")
+        return 0
     options.target.mkdir(parents=True, exist_ok=True)
     install = Install(options.target.resolve(), options, Report())
     if ensure_git(install):

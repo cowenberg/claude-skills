@@ -35,13 +35,15 @@ Each task:
 | `branch` | `task/<id>-<slug>`; omit for read-only tasks run in the main checkout (reviews) |
 | `worktree` | optional: absolute path, or relative to the project root, when known |
 | `write_paths` | glob patterns the task may write (syntax in `registry.py`) |
-| `status` | `planned`, `in_progress`, `in_review`, `changes_requested`, `blocked`, `done`, `cancelled` |
+| `status` | `planned`, `in_progress`, `in_review`, `changes_requested`, `approved`, `blocked`, `done`, `cancelled` |
+| `reviews` | for a review task: the id of the task it reviews (its verdict moves that task) |
+| `usage` | recorded by the stop gate: tokens and seconds per agent run |
 | `depends_on` | task ids |
 | `spec`, `scenarios`, `reports` | links to the spec files, feature files and review reports |
 | `notes` | free text |
 
 - **Writing statuses** (the hook lets the agent write): `in_progress`, `changes_requested`.
-- **Reserving statuses** (paths are taken, overlap refused): `in_progress`, `in_review`, `changes_requested`, `blocked`.
+- **Reserving statuses** (paths are taken, overlap refused): `in_progress`, `in_review`, `changes_requested`, `approved`, `blocked`.
 - Overlap detection is conservative: two patterns overlap when one's literal prefix contains the other's (`src/**` overlaps `src/api/**`). Split paths more finely rather than ignoring a warning.
 
 The `policy` object overrides defaults from `registry.py` (`DEFAULT_POLICY`):
@@ -49,6 +51,7 @@ The `policy` object overrides defaults from `registry.py` (`DEFAULT_POLICY`):
 | Key | Default |
 |---|---|
 | `main_branch` | `main` |
+| `orchestrator_free_paths` | `docs/**`: also written by the main session without asking |
 | `orchestrator_paths` | `*` (every root file), `.claude/**`, `.github/**`, `docs/agents/**`, `docs/spec/**`, `docs/decisions/**`, `docs/releases/**`, `perf/budgets.json` |
 | `acceptance_paths` | `features/**`, `tests/acceptance/**`, `tests/differential/**` |
 | `acceptance_agents` | `bdd` (add `bdd-<surface>` names if there are several) |
@@ -73,7 +76,7 @@ Defined in `.claude/hooks/hooks.json`, wired per machine into `.claude/settings.
 
 | Event / matcher | Script | Behavior |
 |---|---|---|
-| `PreToolUse` `Write\|Edit\|MultiEdit\|NotebookEdit` | `scope_guard.py` | Finds the current task and blocks (exit 2, reason on stderr) any write outside its `write_paths`, in the orchestrator's files, in acceptance paths for non-bdd agents, or outside a read-only role's report folder. Main session: blocked only in acceptance paths. |
+| `PreToolUse` `Write\|Edit\|MultiEdit\|NotebookEdit` | `scope_guard.py` | Finds the current task and blocks (exit 2, reason on stderr) any write outside its `write_paths`, in the orchestrator's files, in acceptance paths for non-bdd agents, or outside a read-only role's report folder. Main session: its own files and `docs/` are allowed, acceptance paths are blocked, anything else is asked to the user (the orchestrator does not code features). |
 | `PreToolUse` `Bash\|PowerShell` | `bash_guard.py` | Subagents: no push, no history-destroying git command; read-only agents limited to `readonly_bash_allow`, no redirection or substitution. Main session: an `ask` decision before force push, `reset --hard`, `clean -f`, history rewrite, remote branch deletion. |
 | `PostToolUse` `Write\|Edit\|MultiEdit\|NotebookEdit` | `post_write_check.py` | Runs the `on_write` checks of `quality.json` matching the file (lint, fast tests of the module). Failure → exit 2: the output reaches the agent immediately. |
 | `SubagentStop` | `subagent_stop_gate.py` | A team agent may only hand back when its task is really finished. Its final report must start with `Task <id> — DONE` or `Task <id> — BLOCKED: <reason>`. BLOCKED: allowed to stop. DONE with a branch: at least one commit since the main branch, nothing uncommitted in its worktree, every changed file in scope, `on_write` checks (lint) on each changed file and `on_stop` checks (unit tests of the touched modules) green → task set to `in_review`. DONE without a branch (reviews): each report exists and states a verdict → task set to `done`. Otherwise the agent keeps running with the problems as its next instruction; after 3 refusals it is let go and the task is set to `blocked` with the reasons in its notes. Agents without any task in the registry (built-in ones) are not checked. |
@@ -88,6 +91,10 @@ Tools (not hooks), same folder:
 
 **Python interpreter, per machine.** The hook definitions live in `.claude/hooks/hooks.json`. `ensure_hooks.py`, run with whatever Python 3.10+ works on the machine (`python`, `py -3` or `python3`), writes them into `.claude/settings.local.json` — never committed — with the **absolute path of that interpreter**. Each machine therefore gets an interpreter that works there, with no dependency on PATH names (`python3` is a Microsoft Store stub on many Windows machines; with `onFailure: block` a wrong name would block every write). The orchestrator finds a working Python and runs `ensure_hooks.py` at the start of every `/full-team` or `/small-team` session; if it reports a change, Claude Code must be restarted for the hooks to apply. Commands in `quality.json` use the `{python}` placeholder, replaced by the interpreter running the hook.
 - `check_budgets.py` — compares measurements with performance budgets.
+- `spec_coverage.py` — fails when a spec rule (`**R<n>**` in `docs/spec/<domain>.md`) or invariant (`INV-<n>` in `docs/spec/README.md`) has no scenario tagged `@spec-<domain>-R<n>` / `@inv-<n>`, or when a scenario tags one that no longer exists. Run in the `coverage` suite.
+- `registry_tool.py usage [--task ID]` — tokens (input, cache, output) and time per task, from the subagent transcripts read by the stop gate; for the orchestrator's report to the user.
+
+**Upgrading a project.** The kit records the plugin version in `.claude/dev-orchestration/VERSION`. At the start of every session the skill runs `bootstrap.py . --check-version`; when the plugin is newer, `bootstrap.py . --upgrade` (with the user's agreement) refreshes what the plugin owns — the kit and the hook scripts and their tests — re-wires the hooks and runs their tests. It never changes what the project owns: agent definitions, `CLAUDE.md`, spec, registry, `quality.json`, CI, lint configs.
 
 ## How a hook knows who is writing
 
