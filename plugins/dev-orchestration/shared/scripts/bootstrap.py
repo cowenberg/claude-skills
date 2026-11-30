@@ -71,6 +71,7 @@ HOOK_FILES = (
     "post_write_check.py",
     "post_bash_scope.py",
     "subagent_stop_gate.py",
+    "session_banner.py",
     "registry_tool.py",
     "run_suite.py",
     "check_budgets.py",

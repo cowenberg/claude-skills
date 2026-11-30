@@ -1,0 +1,24 @@
+{
+  "name": "flutter",
+  "label": "Flutter / Dart mobile app (flutter_test, dart analyze)",
+  "kind": "frontend",
+  "default_component": "mobile",
+  "lint_files": {"templates/lint/analysis_options.yaml": "analysis_options.yaml"},
+  "on_write": [
+    {"name": "dart analyze", "paths": ["lib/**/*.dart", "test/**/*.dart"], "command": ["dart", "analyze", "{file}"], "timeout": 120}
+  ],
+  "on_stop": [
+    {"name": "unit tests", "paths": ["lib/**/*.dart", "test/**/*.dart"], "command": ["flutter", "test", "test/unit"], "timeout": 900}
+  ],
+  "suites": {
+    "lint": [["dart", "analyze", "--fatal-infos"]],
+    "unit": [["flutter", "test", "test/unit"]]
+  },
+  "ci_setup": [
+    "- uses: subosito/flutter-action@v2\n  with:\n    channel: stable",
+    "- name: Flutter dependencies ({dir})\n  working-directory: {dir}\n  run: flutter pub get"
+  ],
+  "gitignore": [],
+  "bdd": "Gherkin features at the project root bound with an integration_test runner or Maestro flows; check the current options at bootstrap",
+  "setup_notes": "The Flutter SDK must be installed by the user (never by an agent). Dart has no built-in rule for the 3-parameter and 3-nesting limits: the reviewer checks them (DCM is paid: ask the user)."
+}

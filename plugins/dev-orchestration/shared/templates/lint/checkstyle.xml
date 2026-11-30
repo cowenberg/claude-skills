@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+    "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+  Checkstyle with the Clean Code limits (references/clean-code.md).
+  Run with the Maven wrapper: ./mvnw checkstyle:check -Dcheckstyle.config.location=checkstyle.xml
+  Verify module and property names against the Checkstyle version used by the Maven plugin.
+  Checkstyle has no single "nesting depth" check: if/for/try depths are limited separately
+  (max = levels allowed inside the outermost one), and the reviewer checks mixed nesting.
+-->
+<module name="Checker">
+  <property name="severity" value="error"/>
+  <module name="TreeWalker">
+    <!-- Rule 1: at most three parameters. Records are exempt by construction (named components). -->
+    <module name="ParameterNumber">
+      <property name="max" value="3"/>
+      <property name="ignoreOverriddenMethods" value="true"/>
+      <property name="tokens" value="METHOD_DEF, CTOR_DEF"/>
+    </module>
+    <!-- Rule 2: at most three nesting levels. -->
+    <module name="NestedIfDepth">
+      <property name="max" value="2"/>
+    </module>
+    <module name="NestedForDepth">
+      <property name="max" value="2"/>
+    </module>
+    <module name="NestedTryDepth">
+      <property name="max" value="2"/>
+    </module>
+    <!-- Supporting rules. -->
+    <module name="CyclomaticComplexity">
+      <property name="max" value="8"/>
+    </module>
+    <module name="MethodLength">
+      <property name="max" value="40"/>
+      <property name="countEmpty" value="false"/>
+    </module>
+    <module name="ReturnCount">
+      <property name="max" value="6"/>
+    </module>
+  </module>
+</module>

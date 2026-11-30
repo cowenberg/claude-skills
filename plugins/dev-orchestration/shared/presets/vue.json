@@ -1,0 +1,25 @@
+{
+  "name": "vue",
+  "label": "Vue 3 + TypeScript (Vite, Vitest, ESLint with eslint-plugin-vue)",
+  "kind": "frontend",
+  "default_component": "web",
+  "lint_files": {"templates/lint/eslint.vue.config.mjs": "eslint.config.mjs"},
+  "on_write": [
+    {"name": "eslint", "paths": ["src/**/*.vue", "src/**/*.ts"], "command": ["npx", "--no-install", "eslint", "{file}"], "timeout": 120}
+  ],
+  "on_stop": [
+    {"name": "unit tests", "paths": ["src/**/*.vue", "src/**/*.ts"], "command": ["npx", "--no-install", "vitest", "related", "--run", "{files}"], "timeout": 600},
+    {"name": "type check", "paths": ["src/**/*.vue", "src/**/*.ts"], "command": ["npx", "--no-install", "vue-tsc", "--noEmit"], "timeout": 300}
+  ],
+  "suites": {
+    "lint": [["npx", "--no-install", "eslint", "."], ["npx", "--no-install", "vue-tsc", "--noEmit"]],
+    "unit": [["npx", "--no-install", "vitest", "run"]]
+  },
+  "ci_setup": [
+    "- uses: actions/setup-node@v7\n  with:\n    node-version: \"24\"\n    cache: npm\n    cache-dependency-path: {dir}/package-lock.json",
+    "- name: Node dependencies ({dir})\n  working-directory: {dir}\n  run: npm ci"
+  ],
+  "gitignore": [],
+  "bdd": "playwright-bdd (features/ at the project root, Playwright steps in tests/acceptance/); add `npx playwright install --with-deps` to CI",
+  "setup_notes": "Dependencies in {dir}/node_modules (npm install --save-dev, never -g). Clean Code limits apply to the script logic; keep templates shallow by splitting into small components."
+}

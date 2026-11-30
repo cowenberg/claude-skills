@@ -1,0 +1,24 @@
+{
+  "name": "python",
+  "label": "Python (pytest, ruff; FastAPI, Django or plain Python)",
+  "kind": "backend",
+  "default_component": "api",
+  "lint_files": {"templates/lint/ruff.toml": "ruff.toml"},
+  "on_write": [
+    {"name": "ruff", "paths": ["**/*.py"], "command": ["{venv_python}", "-m", "ruff", "check", "{file}"], "timeout": 60}
+  ],
+  "on_stop": [
+    {"name": "unit tests", "paths": ["**/*.py"], "command": ["{venv_python}", "-m", "pytest", "-q", "tests/unit"], "timeout": 600}
+  ],
+  "suites": {
+    "lint": [["{venv_python}", "-m", "ruff", "check", "."], ["{venv_python}", "-m", "ruff", "format", "--check", "."]],
+    "unit": [["{venv_python}", "-m", "pytest", "-q", "tests/unit"]]
+  },
+  "ci_setup": [
+    "- uses: actions/setup-python@v7\n  with:\n    python-version: \"3.13\"",
+    "- name: Python dependencies ({dir})\n  working-directory: {dir}\n  run: python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt"
+  ],
+  "gitignore": [],
+  "bdd": "pytest-bdd (features/ at the project root, step definitions in tests/acceptance/)",
+  "setup_notes": "Dependencies in {dir}/.venv (never installed globally); dev tools (pytest, ruff, pytest-bdd) in {dir}/requirements-dev.txt."
+}

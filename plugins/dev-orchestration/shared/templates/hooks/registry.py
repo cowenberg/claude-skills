@@ -235,13 +235,46 @@ def tasks_overlap(first: dict, second: dict) -> list[tuple[str, str]]:
     ]
 
 
-def resolve_command(command: list[str]) -> list[str] | None:
+def _local_executable(name: str, cwd: Path) -> str | None:
+    """A project wrapper such as ./mvnw or ./gradlew (mvnw.cmd / gradlew.bat on Windows)."""
+    base = cwd / name[2:]
+    candidates = [base.with_name(base.name + suffix) for suffix in (".cmd", ".bat")] if os.name == "nt" else []
+    return next((str(path) for path in [*candidates, base] if path.is_file()), None)
+
+
+def _venv_python(cwd: Path) -> str:
+    """The project's own interpreter (.venv in the component folder or above), else this one:
+    project dependencies live in the project's virtual environment, never in the system."""
+    for folder in (cwd, *cwd.parents):
+        for candidate in (folder / ".venv" / "Scripts" / "python.exe", folder / ".venv" / "bin" / "python"):
+            if candidate.is_file():
+                return str(candidate)
+    return sys.executable
+
+
+def resolve_command(command: list[str], cwd: Path | None = None) -> list[str] | None:
     """Command ready for subprocess: "{python}" becomes the running interpreter
-    (so configs never depend on python/python3/py naming), and the executable is
-    resolved on PATH (needed on Windows for .cmd shims such as npx). None if missing."""
+    (so configs never depend on python/python3/py naming); "{venv_python}" the project's
+    .venv interpreter (falls back to the running one); "./wrapper" is looked up in cwd
+    (Maven/Gradle wrappers, with their Windows .cmd/.bat); anything else is resolved on PATH
+    (needed on Windows for .cmd shims such as npx). None if missing."""
     parts = [sys.executable if part == "{python}" else part for part in command]
-    executable = shutil.which(parts[0])
+    if parts[0] == "{venv_python}":
+        parts[0] = _venv_python(cwd or Path.cwd())
+    local = parts[0].startswith("./")
+    executable = _local_executable(parts[0], cwd or Path.cwd()) if local else shutil.which(parts[0])
     return [executable, *parts[1:]] if executable else None
+
+
+def component_dir(check: dict) -> str:
+    """Folder a quality.json command runs in, relative to the checkout root ("." by default)."""
+    return normalize(check.get("cwd") or ".") or "."
+
+
+def relative_to_component(rel_path: str, component: str) -> str:
+    """Path of a checkout-relative file as seen from a component folder."""
+    prefix = "" if component == "." else component.rstrip("/") + "/"
+    return rel_path[len(prefix) :] if prefix and rel_path.startswith(prefix) else rel_path
 
 
 def run_git(directory: Path, *args: str) -> str | None:

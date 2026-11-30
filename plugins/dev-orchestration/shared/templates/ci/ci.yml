@@ -80,6 +80,7 @@ jobs:
       # - run: flutter pub get
       # Services the acceptance/differential/perf suites need (database…): declare them under `services:`.
       # ---------------------------------
+      # dev-orchestration: stack setup steps (filled by bootstrap --stack)
 
       - name: Run suite
         run: python .claude/hooks/run_suite.py ${{ matrix.suite }}

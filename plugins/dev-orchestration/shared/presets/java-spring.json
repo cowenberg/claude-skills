@@ -1,0 +1,22 @@
+{
+  "name": "java-spring",
+  "label": "Java + Spring Boot with the Maven wrapper (JUnit 5, Checkstyle)",
+  "kind": "backend",
+  "default_component": "api",
+  "lint_files": {"templates/lint/checkstyle.xml": "checkstyle.xml"},
+  "on_write": [],
+  "on_stop": [
+    {"name": "checkstyle", "paths": ["src/**/*.java"], "command": ["./mvnw", "-q", "checkstyle:check", "-Dcheckstyle.config.location=checkstyle.xml"], "timeout": 600},
+    {"name": "unit tests", "paths": ["src/**/*.java"], "command": ["./mvnw", "-q", "test"], "timeout": 900}
+  ],
+  "suites": {
+    "lint": [["./mvnw", "-q", "checkstyle:check", "-Dcheckstyle.config.location=checkstyle.xml"]],
+    "unit": [["./mvnw", "-q", "test"]]
+  },
+  "ci_setup": [
+    "- uses: actions/setup-java@v6\n  with:\n    distribution: temurin\n    java-version: \"21\"\n    cache: maven"
+  ],
+  "gitignore": ["target/"],
+  "bdd": "Cucumber-JVM with JUnit 5 (features/ at the project root, step definitions in tests/acceptance/ as a test source folder)",
+  "setup_notes": "Use the Maven wrapper committed in {dir} (mvnw, mvnw.cmd, .mvn/): no global Maven install. Running Maven on every file write would be too slow, so lint and unit tests run when the agent stops and in the suites. Check the action version of actions/setup-java at bootstrap."
+}

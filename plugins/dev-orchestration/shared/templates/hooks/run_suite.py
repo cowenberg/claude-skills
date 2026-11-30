@@ -6,7 +6,8 @@ Usage: python .claude/hooks/run_suite.py <suite>|all
 Suites: lint, unit, acceptance, coverage (spec rules covered by scenarios), differential, perf,
 hooks (and any the project adds).
 "all" runs every suite in the order of SUITE_ORDER, then the others.
-Each suite is a list of commands (lists of strings) run from the project root.
+Each suite is a list of commands run from the project root: a list of strings, or
+{"cwd": "web", "command": [...]} to run in a component folder.
 "{python}" in a command is the interpreter running this script.
 A suite with no command fails: an unconfigured check is a gap, not a pass.
 The same entry point is used locally, by the orchestrator after each
@@ -31,13 +32,15 @@ def load_suites(root: Path) -> dict[str, list[list[str]]]:
     return config.get("suites", {})
 
 
-def run_command(command: list[str], root: Path) -> bool:
-    resolved = reg.resolve_command(command)
+def run_command(entry: list[str] | dict, root: Path) -> bool:
+    command = entry["command"] if isinstance(entry, dict) else entry
+    cwd = root / reg.component_dir(entry) if isinstance(entry, dict) else root
+    resolved = reg.resolve_command(command, cwd)
     if resolved is None:
         print(f"[suite] '{command[0]}' is not installed or not on PATH", file=sys.stderr)
         return False
     print(f"[suite] $ {' '.join(command)}", flush=True)
-    return subprocess.run(resolved, cwd=root, check=False).returncode == 0
+    return subprocess.run(resolved, cwd=cwd, check=False).returncode == 0
 
 
 def run_suite(name: str, suites: dict, root: Path) -> bool:

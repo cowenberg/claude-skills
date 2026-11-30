@@ -428,6 +428,38 @@ class PythonPlaceholderTest(unittest.TestCase):
     def test_missing_executable(self) -> None:
         self.assertIsNone(reg.resolve_command(["definitely-not-an-installed-tool"]))
 
+    def test_project_wrapper_is_found_in_the_component_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            wrapper = Path(folder) / ("mvnw.cmd" if os.name == "nt" else "mvnw")
+            wrapper.write_text("", encoding="utf-8")
+            resolved = reg.resolve_command(["./mvnw", "test"], Path(folder))
+            self.assertEqual((Path(resolved[0]), resolved[1:]), (wrapper, ["test"]))
+            self.assertIsNone(reg.resolve_command(["./gradlew", "test"], Path(folder)))
+
+    def test_paths_relative_to_a_component(self) -> None:
+        self.assertEqual(reg.relative_to_component("web/src/App.vue", "web"), "src/App.vue")
+        self.assertEqual(reg.relative_to_component("src/app.py", "."), "src/app.py")
+        self.assertEqual(reg.component_dir({"cwd": "./api/"}), "api/")
+        self.assertEqual(reg.component_dir({}), ".")
+
+
+class ComponentChecksTest(ProjectTestCase):
+    def test_on_write_check_runs_in_its_component_folder(self) -> None:
+        probe = "import os, sys; sys.exit(0 if os.path.isfile(sys.argv[1]) and os.getcwd().endswith('web') else 1)"
+        config = {
+            "on_write": [
+                {"name": "probe", "cwd": "web", "paths": ["web/**"], "command": [sys.executable, "-c", probe, "{file}"]}
+            ]
+        }
+        target = self.root / ".claude/hooks/quality.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(config), encoding="utf-8")
+        page = self.root / "web/src/App.vue"
+        page.parent.mkdir(parents=True)
+        page.write_text("<template/>\n", encoding="utf-8")
+        event = dict(self.write_event("web/src/App.vue", "frontend-web"), hook_event_name="PostToolUse")
+        self.assertEqual(self.run_script("post_write_check.py", event).code, 0)
+
 
 class ProjectBoundaryTest(ScopeGuardTest):
     def outside_event(self, path: Path, agent: str | None, extra: dict | None = None) -> dict:
@@ -483,7 +515,7 @@ class EnsureHooksTest(ProjectTestCase):
         self.assertEqual(self.ensure().code, 0)
         settings = json.loads(self.local.read_text(encoding="utf-8"))
         handlers = [h for groups in settings["hooks"].values() for g in groups for h in g["hooks"]]
-        self.assertEqual(len(handlers), 5)
+        self.assertEqual(len(handlers), 6)
         self.assertTrue(all(h["command"] == sys.executable for h in handlers))
         self.assertTrue(all(h["args"][0].startswith("${CLAUDE_PROJECT_DIR}/.claude/hooks/") for h in handlers))
 

@@ -2,10 +2,10 @@
 """PostToolUse hook for Write, Edit, MultiEdit and NotebookEdit.
 
 Runs the fast checks configured in .claude/hooks/quality.json ("on_write")
-whose path patterns match the file just written, from the root of the
-checkout that holds the file. Placeholders in commands: {file} (path relative
-to the checkout root), {dir} (its directory) and {python} (the interpreter
-running this hook).
+whose path patterns match the file just written. A check runs in its "cwd"
+(a component folder such as web/ or api/, relative to the checkout root; the
+root by default). Placeholders in commands: {file} (path relative to that
+folder), {dir} (its directory) and {python} (the interpreter running this hook).
 
 Failures: exit 2, the output goes to the agent on stderr so it fixes them now.
 Missing tools: reported as additional context, the write is not flagged.
@@ -50,9 +50,15 @@ def build_command(check: dict, target: Target) -> list[str]:
     return [part.replace("{file}", target.rel_path).replace("{dir}", directory) for part in check["command"]]
 
 
+def in_component(check: dict, target: Target) -> Target:
+    component = reg.component_dir(check)
+    return Target(target.root / component, reg.relative_to_component(target.rel_path, component))
+
+
 def run_check(check: dict, target: Target) -> Outcome:
+    target = in_component(check, target)
     command = build_command(check, target)
-    resolved = reg.resolve_command(command)
+    resolved = reg.resolve_command(command, target.root)
     if resolved is None:
         return Outcome(check["name"], "missing", f"'{command[0]}' is not installed or not on PATH")
     try:

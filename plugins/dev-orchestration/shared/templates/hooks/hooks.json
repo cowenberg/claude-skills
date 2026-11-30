@@ -1,5 +1,15 @@
 {
   "_doc": "Hook definitions of the orchestration. Not read by Claude Code directly: ensure_hooks.py writes them into .claude/settings.local.json with the absolute path of a Python interpreter that works on this machine. 'script' is a file of .claude/hooks/.",
+  "SessionStart": [
+    {
+      "hooks": [
+        {
+          "script": "session_banner.py",
+          "timeout": 30
+        }
+      ]
+    }
+  ],
   "PreToolUse": [
     {
       "matcher": "Write|Edit|MultiEdit|NotebookEdit",

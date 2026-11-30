@@ -1,0 +1,25 @@
+{
+  "name": "node-ts",
+  "label": "Node.js + TypeScript backend (Vitest, ESLint; Express, Fastify or NestJS)",
+  "kind": "backend",
+  "default_component": "api",
+  "lint_files": {"templates/lint/eslint.config.mjs": "eslint.config.mjs"},
+  "on_write": [
+    {"name": "eslint", "paths": ["src/**/*.ts", "test/**/*.ts"], "command": ["npx", "--no-install", "eslint", "{file}"], "timeout": 120}
+  ],
+  "on_stop": [
+    {"name": "unit tests", "paths": ["src/**/*.ts"], "command": ["npx", "--no-install", "vitest", "related", "--run", "{files}"], "timeout": 600},
+    {"name": "type check", "paths": ["src/**/*.ts"], "command": ["npx", "--no-install", "tsc", "--noEmit"], "timeout": 300}
+  ],
+  "suites": {
+    "lint": [["npx", "--no-install", "eslint", "."], ["npx", "--no-install", "tsc", "--noEmit"]],
+    "unit": [["npx", "--no-install", "vitest", "run"]]
+  },
+  "ci_setup": [
+    "- uses: actions/setup-node@v7\n  with:\n    node-version: \"24\"\n    cache: npm\n    cache-dependency-path: {dir}/package-lock.json",
+    "- name: Node dependencies ({dir})\n  working-directory: {dir}\n  run: npm ci"
+  ],
+  "gitignore": [],
+  "bdd": "@cucumber/cucumber with ts-node or tsx, or playwright-bdd for HTTP-level scenarios (features/ at the project root, steps in tests/acceptance/)",
+  "setup_notes": "Dependencies in {dir}/node_modules (npm install --save-dev, never -g)."
+}

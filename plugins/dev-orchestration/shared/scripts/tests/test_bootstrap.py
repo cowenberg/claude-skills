@@ -52,7 +52,7 @@ class DetailsTest(BootstrapTestCase):
         self.assertEqual(self.bootstrap("--skip-tests").returncode, 0)
         local = json.loads(self.read(".claude/settings.local.json"))
         handlers = [h for groups in local["hooks"].values() for g in groups for h in g["hooks"]]
-        self.assertEqual(len(handlers), 5)
+        self.assertEqual(len(handlers), 6)
         self.assertTrue(all(h["command"] == sys.executable for h in handlers))
         self.assertNotIn("hooks", json.loads(self.read(".claude/settings.json")))
         self.assertIn(".claude/settings.local.json", self.read(".gitignore"))

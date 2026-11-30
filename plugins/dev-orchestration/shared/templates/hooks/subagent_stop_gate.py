@@ -144,14 +144,15 @@ def expand(command: list[str], files: list[str]) -> list[str]:
 
 
 def run_stop_check(check: dict, gate: Gate, files: list[str]) -> str | None:
-    resolved = reg.resolve_command(expand(check["command"], files))
+    component = reg.component_dir(check)
+    cwd = gate.checkout / component
+    local_files = [reg.relative_to_component(path, component) for path in files]
+    resolved = reg.resolve_command(expand(check["command"], local_files), cwd)
     if resolved is None:
         return None
     timeout = check.get("timeout", 300)
     try:
-        result = subprocess.run(
-            resolved, cwd=gate.checkout, capture_output=True, text=True, timeout=timeout, check=False
-        )
+        result = subprocess.run(resolved, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
         return f"{check['name']}: timed out after {timeout} s"
     if result.returncode == 0:
