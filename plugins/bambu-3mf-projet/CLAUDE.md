@@ -19,5 +19,5 @@ Claude Code plugin that delivers 3D-printable parts as ready-to-print Bambu Stud
 1. Update the content (`SKILL.md`, script, tests, `README.md`…) and run the tests: `python -m unittest discover -s plugins/bambu-3mf-projet/tests -v` from the repository root.
 2. If the bundled template project changes: build it with `make-template` from a project saved in Bambu Studio, check the `audit`, then update its SHA-256 and size in `SKILL.md` and the tests.
 3. Bump `version` in `.claude-plugin/plugin.json` (x.y.z+1 for a fix, x.y+1.0 for a new feature, x+1.0.0 when the script's command line changes).
-4. `git add`, commit with a clear message, then `git push`.
+4. Commit on a `bambu-3mf-projet/<topic>` branch and push it, following "Working on the repository" in the root `CLAUDE.md`; merge into `main` when the user asks.
 5. Users get the update with `/plugin marketplace update claude-skills`.
