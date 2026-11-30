@@ -99,6 +99,51 @@ class DetailsTest(BootstrapTestCase):
         self.assertIn("not a git repository", result.stderr)
 
 
+class StackPresetTest(BootstrapTestCase):
+    def quality(self) -> dict:
+        return json.loads(self.read(".claude/hooks/quality.json"))
+
+    def test_full_team_gets_one_agent_per_component(self) -> None:
+        result = self.bootstrap("--skip-tests", "--stack", "api=java-spring", "--stack", "web=vue")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        agents = sorted(p.name for p in (self.target / ".claude/agents").iterdir())
+        self.assertEqual(agents, ["backend-api.md", "bdd.md", "frontend-web.md", "reviewer.md", "spec-critic.md"])
+        self.assertIn("within `web/`", self.read(".claude/agents/frontend-web.md"))
+        self.assertIn("name: backend-api", self.read(".claude/agents/backend-api.md"))
+        self.assertTrue((self.target / "api/checkstyle.xml").is_file())
+        self.assertTrue((self.target / "web/eslint.config.mjs").is_file())
+        ci = self.read(".github/workflows/ci.yml")
+        self.assertIn("actions/setup-java@", ci)
+        self.assertIn("working-directory: web", ci)
+        unit = self.quality()["suites"]["unit"]
+        self.assertEqual([entry["cwd"] for entry in unit], ["api", "web"])
+        self.assertIn("api/target/", self.read(".gitignore"))
+        self.assertNotIn("to fill in .claude/dev-orchestration", result.stdout)
+
+    def test_single_component_lives_at_the_root(self) -> None:
+        self.assertEqual(self.bootstrap("--skip-tests", "--team", "small", "--stack", "python").returncode, 0)
+        self.assertTrue((self.target / "ruff.toml").is_file())
+        check = self.quality()["on_write"][0]
+        self.assertNotIn("cwd", check)
+        self.assertEqual(check["paths"], ["**/*.py"])
+        self.assertIn("Stack: Python", self.read(".claude/agents/developer.md"))
+
+    def test_generated_checks_pass_the_hook_tests(self) -> None:
+        result = self.bootstrap("--stack", "api=python", "--stack", "web=react")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("hook tests: all green", result.stdout)
+
+    def test_unknown_preset_is_refused(self) -> None:
+        result = self.bootstrap("--skip-tests", "--stack", "web=cobol")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unknown stack preset 'cobol'", result.stderr)
+
+    def test_two_components_cannot_share_a_folder(self) -> None:
+        result = self.bootstrap("--skip-tests", "--stack", "vue", "--stack", "react")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("share a folder", result.stderr)
+
+
 class UpgradeTest(BootstrapTestCase):
     def plugin_version(self) -> str:
         manifest = SCRIPTS_DIR.parents[1] / ".claude-plugin" / "plugin.json"

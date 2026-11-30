@@ -5,6 +5,8 @@ argument-hint: "[project description or request]"
 disable-model-invocation: true
 ---
 
+<!-- Generated from shared/skill-source/SKILL.md.template and teams.json by shared/scripts/build_skills.py. Do not edit by hand. -->
+
 # Dev orchestration — full team
 
 > Status: work in progress (0.x). **Windows only for now**: not tested on Linux or macOS; tell the user if they run it there. When something does not fit, fix it in the project, tell the user, and note it so the skill can be improved.
@@ -24,7 +26,8 @@ The main session is the **orchestrator**: it talks to the user, writes the spec 
 1. **Find a working Python 3.10+**: run `python --version`, then `py -3 --version`, then `python3 --version`; the first that prints Python 3.10 or later is `<py>` for this session. None works → ask the user to install Python 3.10+ (never install it yourself) and stop.
 2. **Existing project** (`.claude/hooks/ensure_hooks.py` exists):
    - `<py> "${CLAUDE_PLUGIN_ROOT}/shared/scripts/bootstrap.py" . --check-version`. If an upgrade is available, tell the user and, with their agreement, run it with `--upgrade` (it refreshes only the kit and the hook scripts, then runs the hook tests) and commit.
-   - `<py> .claude/hooks/ensure_hooks.py`. If it reports that it wired the hooks (not "already wired"), ask the user to restart Claude Code before any agent runs: hooks only apply after a restart.
+   - `<py> .claude/hooks/ensure_hooks.py`. If it reports that it wired the hooks (not "already wired"), ask the user to restart Claude Code and stop: hooks only apply after a restart.
+   - **Hooks active?** Your context must contain a line starting with `[dev-orchestration] hooks active` (added by a hook when the session starts). If it is missing, the hooks are not running — Claude Code not restarted since they were wired, folder not trusted, or the recorded Python broken: tell the user, launch no agent, and stop until it is fixed.
 3. **Which procedure:** no `.claude/agents/` or no `docs/agents/assignments.json` → **Procedure A**. Otherwise → **Procedure B**; if the registry policy says `"team": "small"`, tell the user and propose switching to the full team ([roles.md](${CLAUDE_PLUGIN_ROOT}/shared/references/roles.md#team-size)); do nothing before they agree.
 
 Read only the files the current step needs:
@@ -38,16 +41,16 @@ Read only the files the current step needs:
 | [testing.md](${CLAUDE_PLUGIN_ROOT}/shared/references/testing.md) | BDD, differential and concurrency tests |
 | [performance.md](${CLAUDE_PLUGIN_ROOT}/shared/references/performance.md) | budgets, measurements |
 | [documentation.md](${CLAUDE_PLUGIN_ROOT}/shared/references/documentation.md) | spec layout, decisions, CLAUDE.md, releases |
-| [templates/README.md](${CLAUDE_PLUGIN_ROOT}/shared/templates/README.md) | what the bootstrap installs and what to adapt |
+| [templates/README.md](${CLAUDE_PLUGIN_ROOT}/shared/templates/README.md) | what the bootstrap installs and what to adapt, stack presets |
 
 ## Procedure A — Start a project
 
-1. **Understand.** Read the description. Ask numbered questions with options and a recommendation, always including: any deadline (if close, propose a minimal usable v0 then the rest), the stack if not fixed, hosting constraints, and the modules and surfaces (one backend agent per disjoint module set, one frontend agent per surface). Never choose a stack, domain or hosting without the user's agreement.
+1. **Understand.** Read the description. Ask numbered questions with options and a recommendation, always including: any deadline (if close, propose a minimal usable v0 then the rest), the stack of each component if not fixed (for example an API and a web app), hosting constraints, and the modules and surfaces (one backend agent per disjoint module set, one frontend agent per surface). Never choose a stack, domain or hosting without the user's agreement.
 2. **Risks first.** List the major technical risks; propose a throwaway spike in `spikes/` for each ([workflow.md](${CLAUDE_PLUGIN_ROOT}/shared/references/workflow.md#risks-first)).
 3. **Install** (never copy templates by hand), in the project folder only:
-   `<py> "${CLAUDE_PLUGIN_ROOT}/shared/scripts/bootstrap.py" <project> --team full --backend <name> --frontend <surface> --lint <stack> --git-init`
-   (repeat `--backend` / `--frontend` as needed). It installs agents, registry, hooks wired for this machine, CI, budgets, docs folders, `.gitignore`, a project copy of the references in `.claude/dev-orchestration/`, then runs the hook tests. It never overwrites files. Its report lists the `{{PLACEHOLDERS}}` left. Ask the user to restart Claude Code so the hooks apply.
-4. **Adapt to the stack**: fill the placeholders, set the `quality.json` commands (`on_write` lint, `on_stop` unit tests used by the stop gate, `suites`), agree on performance budgets, add the stack setup to CI. Check current tool docs; record each technical choice as a `tech-` decision. First task: the bdd agent sets up the BDD framework and the differential harness.
+   `<py> "${CLAUDE_PLUGIN_ROOT}/shared/scripts/bootstrap.py" <project> --team full --stack <component>=<preset> --git-init`
+   One `--stack` per component, each in its own folder (`--stack api=java-spring --stack web=vue`; a single component at the root: `--stack python`). Presets: python, node-ts, java-spring, vue, react, flutter; each gives the component its lint config with the Clean Code limits, its checks and suites in `quality.json`, its CI setup and its `.gitignore` lines, and its own agent (`backend-<component>` or `frontend-<component>`). For a stack without a preset, name the agents with `--backend <name>` / `--frontend <surface>` and add `--lint <language>`, then adapt `quality.json` and CI by hand. The script installs agents, registry, hooks wired for this machine, CI, budgets, docs folders, `.gitignore`, a project copy of the references in `.claude/dev-orchestration/`, then runs the hook tests. It never overwrites files. Its report lists the `{{PLACEHOLDERS}}` left and the BDD tooling suggested per stack. Ask the user to restart Claude Code so the hooks apply.
+4. **Adapt to the stack**: fill the placeholders, check the generated `quality.json` commands (`on_write` lint, `on_stop` unit tests used by the stop gate, `suites`) and tool versions against current docs, agree on performance budgets. Record each technical choice as a `tech-` decision. First task: the bdd agent sets up the BDD framework and the differential harness.
 5. **Present** the organization and the plan to the user, get agreement, commit, start the first step.
 
 ## Procedure B — Handle a request

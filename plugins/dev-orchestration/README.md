@@ -15,7 +15,9 @@ The plugin never starts on its own. Type one of its two commands, followed by a 
 
 In a new folder, the command sets the project up (one script installs everything); in a project that already uses it, it handles the request. Once typed, it stays active for the rest of the session. The namespaced forms `/dev-orchestration:full-team` and `/dev-orchestration:small-team` also work.
 
-At the start of every session the orchestrator finds the Python that works on the machine (`python`, `py -3` or `python3`) and wires the hooks for that machine. All development stays **inside the project folder**: nothing outside it is installed or modified, and the hooks enforce it.
+Setting a project up takes one command, with ready-made settings per component stack (`--stack api=java-spring --stack web=vue`; presets for Python, Node/TypeScript, Java/Spring, Vue, React and Flutter): lint with the Clean Code limits, checks, test suites, CI and one agent per component.
+
+At the start of every session the orchestrator finds the Python that works on the machine (`python`, `py -3` or `python3`), wires the hooks for that machine, and checks that they are really active (a hook announces itself in the session's context; without it, no agent is launched). All development stays **inside the project folder**: nothing outside it is installed or modified, and the hooks enforce it.
 
 Features are split into small, easy tasks with disjoint files, started in parallel waves (`registry_tool.py ready`).
 

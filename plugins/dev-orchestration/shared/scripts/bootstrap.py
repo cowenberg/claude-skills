@@ -3,7 +3,7 @@
 
 Usage (run it with the Python 3.10+ that works on this machine: python, py -3 or python3):
   python bootstrap.py PROJECT_DIR [--team full|small] [--backend NAME ...] [--frontend SURFACE ...]
-                      [--lint python|typescript|kotlin|swift|go|dart ...]
+                      [--stack [COMPONENT=]PRESET ...] [--lint python|typescript|kotlin|swift|go|dart ...]
                       [--git-init] [--force] [--skip-tests]
   python bootstrap.py PROJECT_DIR --check-version   compare the project's kit with this plugin
   python bootstrap.py PROJECT_DIR --upgrade         bring an installed project up to this plugin version
@@ -20,6 +20,9 @@ What it does, without ever overwriting an existing file (unless --force):
   the plugin version in .claude/dev-orchestration/VERSION;
 - merges .gitignore, fills {{KIT_DIR}}, renders the registry view;
 - runs the hook tests in the project.
+With --stack (see presets.py: python, node-ts, java-spring, vue, react, flutter), each component
+gets its lint config in its folder, its checks and suites in quality.json (run in that folder),
+its CI setup steps, its .gitignore lines and, in a full team, its own backend or frontend agent.
 Other {{PLACEHOLDERS}} are listed at the end: the orchestrator fills them with the user.
 
 --upgrade refreshes what the plugin owns — the kit, the hook scripts and their tests — writes the
@@ -38,6 +41,8 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+
+import presets
 
 SOURCE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES = SOURCE_DIR / "templates"
@@ -125,10 +130,28 @@ def agent(name: str, replacements: tuple[tuple[str, str], ...] = ()) -> Copy:
     return Copy(f"templates/agents/{name}.md", f".claude/agents/{name}.md", replacements)
 
 
+def component_agent(part: presets.Component) -> Copy:
+    label, where = part.preset["label"], presets.where(part)
+    if part.preset["kind"] == "frontend":
+        replacements = (("{{SURFACE}}", part.name), ("{{FRONTEND_PATHS}}", where), ("{{FRONTEND_STACK}}", label))
+        return Copy("templates/agents/frontend.md", f".claude/agents/frontend-{part.name}.md", replacements)
+    name = f"backend-{part.name}"
+    replacements = (
+        ("name: backend", f"name: {name}"),
+        ("{{BACKEND_MODULES}}", f"the {part.name} component"),
+        ("{{BACKEND_PATHS}}", where),
+        ("{{BACKEND_STACK}}", label),
+    )
+    return Copy("templates/agents/backend.md", f".claude/agents/{name}.md", replacements)
+
+
 def agent_copies(options: argparse.Namespace) -> list[Copy]:
     if options.team == "small":
-        return [agent(name) for name in ("bdd", "reviewer", "developer")]
+        developer = agent("developer", (("{{STACK}}", presets.stack_summary(options.components)),))
+        return [agent("bdd"), agent("reviewer"), developer if options.components else agent("developer")]
     copies = [agent(name) for name in ("spec-critic", "bdd", "reviewer")]
+    if options.components and not (options.backend or options.frontend):
+        return copies + [component_agent(part) for part in options.components]
     for name in options.backend or ["backend"]:
         renamed = (("name: backend", f"name: {name}"),)
         copies.append(Copy("templates/agents/backend.md", f".claude/agents/{name}.md", renamed))
@@ -143,20 +166,32 @@ def plan(options: argparse.Namespace) -> list[Copy]:
     copies += [
         Copy("templates/CLAUDE.md", "CLAUDE.md"),
         Copy("templates/spec/README.md", "docs/spec/README.md"),
-        Copy("templates/ci/ci.yml", ".github/workflows/ci.yml"),
+        Copy("templates/ci/ci.yml", ".github/workflows/ci.yml", ci_replacements(options)),
         Copy("templates/perf/budgets.json", "perf/budgets.json"),
     ]
     copies += [
         Copy(f"templates/hooks/{name}", f".claude/hooks/{name}", refreshable=name not in PROJECT_OWNED_HOOK_FILES)
         for name in HOOK_FILES
+        if not (name == "quality.json" and options.components)  # generated from the presets instead
     ]
-    copies += [Copy(f"templates/{source}", destination) for source, destination in lint_copies(options)]
+    copies += [Copy(source, destination) for source, destination in lint_copies(options)]
     copies += [Copy(source, f"{KIT_DIR}/{source}", refreshable=True) for source in KIT_FILES]
     return copies
 
 
 def lint_copies(options: argparse.Namespace) -> list[tuple[str, str]]:
-    return [LINT_FILES[stack] for stack in options.lint or []]
+    explicit = [(f"templates/{LINT_FILES[stack][0]}", LINT_FILES[stack][1]) for stack in options.lint or []]
+    return explicit + presets.lint_copies(options.components)
+
+
+def ci_replacements(options: argparse.Namespace) -> tuple[tuple[str, str], ...]:
+    steps = presets.ci_steps(options.components)
+    return ((presets.CI_MARKER, f"{presets.CI_MARKER}\n{steps}"),) if steps else ()
+
+
+def quality_content(options: argparse.Namespace) -> str:
+    template = json.loads((TEMPLATES / "hooks/quality.json").read_text(encoding="utf-8"))
+    return json.dumps(presets.quality_config(template, options.components), indent=2, ensure_ascii=False) + "\n"
 
 
 # ---------- writing ----------
@@ -246,6 +281,7 @@ def install_gitignore(install: Install) -> None:
     path = install.target / ".gitignore"
     current = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     template = (TEMPLATES / "gitignore").read_text(encoding="utf-8").splitlines()
+    template += presets.gitignore_lines(install.options.components)
     missing = [line for line in template if line and not line.startswith("#") and line not in current]
     if not missing:
         return
@@ -301,7 +337,7 @@ def finish(install: Install) -> None:
 
 def remaining_placeholders(install: Install) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
-    for destination in install.report.created:
+    for destination in (d for d in install.report.created if not d.startswith(KIT_DIR)):  # kit templates stay generic
         path = install.target / destination
         if path.is_file() and path.suffix in {".md", ".json", ".yml", ".yaml"}:
             names = sorted(set(PLACEHOLDER.findall(path.read_text(encoding="utf-8"))))
@@ -335,6 +371,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--team", choices=("full", "small"), default="full")
     parser.add_argument("--backend", action="append", help="backend agent name (full team; default: backend)")
     parser.add_argument("--frontend", action="append", help="frontend surface, e.g. web or mobile (full team)")
+    parser.add_argument("--stack", action="append", help="component stack, e.g. web=vue or api=java-spring")
     parser.add_argument("--lint", action="append", choices=sorted(LINT_FILES))
     parser.add_argument("--git-init", action="store_true", help="initialize a git repository if needed")
     parser.add_argument("--force", action="store_true", help="overwrite existing files")
@@ -347,6 +384,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def install_all(install: Install) -> None:
     for copy in plan(install.options):
         install_copy(install, copy)
+    if install.options.components:
+        quality = Copy("templates/hooks/quality.json", ".claude/hooks/quality.json")
+        write_new(install, quality, quality_content(install.options))
+        install.report.notes += presets.notes(install.options.components)
     registry = Copy("templates/assignments.json", "docs/agents/assignments.json")
     write_new(install, registry, registry_content(install.options))
     install_settings(install)
@@ -368,6 +409,11 @@ def main(argv: list[str]) -> int:
     if sys.version_info < MINIMUM_PYTHON:
         print("[bootstrap] Python 3.10+ is needed: run this script with python, py -3 or python3", file=sys.stderr)
         return 1
+    try:
+        options.components = presets.components(options.stack or [])
+    except ValueError as error:
+        print(f"[bootstrap] {error}", file=sys.stderr)
+        return 2
     if options.check_version:
         print(f"[bootstrap] {version_status(options.target.resolve())}")
         return 0

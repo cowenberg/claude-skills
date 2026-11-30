@@ -5,6 +5,8 @@ argument-hint: "[project description or request]"
 disable-model-invocation: true
 ---
 
+<!-- Generated from shared/skill-source/SKILL.md.template and teams.json by shared/scripts/build_skills.py. Do not edit by hand. -->
+
 # Dev orchestration — small team
 
 > Status: work in progress (0.x). **Windows only for now**: not tested on Linux or macOS; tell the user if they run it there. When something does not fit, fix it in the project, tell the user, and note it so the skill can be improved.
@@ -24,7 +26,8 @@ The main session is the **orchestrator**: it talks to the user, writes the spec 
 1. **Find a working Python 3.10+**: run `python --version`, then `py -3 --version`, then `python3 --version`; the first that prints Python 3.10 or later is `<py>` for this session. None works → ask the user to install Python 3.10+ (never install it yourself) and stop.
 2. **Existing project** (`.claude/hooks/ensure_hooks.py` exists):
    - `<py> "${CLAUDE_PLUGIN_ROOT}/shared/scripts/bootstrap.py" . --check-version`. If an upgrade is available, tell the user and, with their agreement, run it with `--upgrade` (it refreshes only the kit and the hook scripts, then runs the hook tests) and commit.
-   - `<py> .claude/hooks/ensure_hooks.py`. If it reports that it wired the hooks (not "already wired"), ask the user to restart Claude Code before any agent runs: hooks only apply after a restart.
+   - `<py> .claude/hooks/ensure_hooks.py`. If it reports that it wired the hooks (not "already wired"), ask the user to restart Claude Code and stop: hooks only apply after a restart.
+   - **Hooks active?** Your context must contain a line starting with `[dev-orchestration] hooks active` (added by a hook when the session starts). If it is missing, the hooks are not running — Claude Code not restarted since they were wired, folder not trusted, or the recorded Python broken: tell the user, launch no agent, and stop until it is fixed.
 3. **Which procedure:** no `.claude/agents/` or no `docs/agents/assignments.json` → **Procedure A**. Otherwise → **Procedure B**; if the registry policy says `"team": "full"`, tell the user and propose switching to the small team ([roles.md](${CLAUDE_PLUGIN_ROOT}/shared/references/roles.md#team-size)); do nothing before they agree.
 
 Read only the files the current step needs:
@@ -38,23 +41,23 @@ Read only the files the current step needs:
 | [testing.md](${CLAUDE_PLUGIN_ROOT}/shared/references/testing.md) | BDD, differential and concurrency tests |
 | [performance.md](${CLAUDE_PLUGIN_ROOT}/shared/references/performance.md) | budgets, measurements |
 | [documentation.md](${CLAUDE_PLUGIN_ROOT}/shared/references/documentation.md) | spec layout, decisions, CLAUDE.md, releases |
-| [templates/README.md](${CLAUDE_PLUGIN_ROOT}/shared/templates/README.md) | what the bootstrap installs and what to adapt |
+| [templates/README.md](${CLAUDE_PLUGIN_ROOT}/shared/templates/README.md) | what the bootstrap installs and what to adapt, stack presets |
 
 ## Procedure A — Start a project
 
-1. **Understand.** Read the description. Ask numbered questions with options and a recommendation, always including: any deadline (if close, propose a minimal usable v0 then the rest), the stack if not fixed, hosting constraints. Never choose a stack, domain or hosting without the user's agreement.
+1. **Understand.** Read the description. Ask numbered questions with options and a recommendation, always including: any deadline (if close, propose a minimal usable v0 then the rest), the stack of each component if not fixed (for example an API and a web app), hosting constraints. Never choose a stack, domain or hosting without the user's agreement.
 2. **Risks first.** List the major technical risks; propose a throwaway spike in `spikes/` for each ([workflow.md](${CLAUDE_PLUGIN_ROOT}/shared/references/workflow.md#risks-first)).
 3. **Install** (never copy templates by hand), in the project folder only:
-   `<py> "${CLAUDE_PLUGIN_ROOT}/shared/scripts/bootstrap.py" <project> --team small --lint <stack> --git-init`
-   It installs agents, registry, hooks wired for this machine, CI, budgets, docs folders, `.gitignore`, a project copy of the references in `.claude/dev-orchestration/`, then runs the hook tests. It never overwrites files. Its report lists the `{{PLACEHOLDERS}}` left. Ask the user to restart Claude Code so the hooks apply.
-4. **Adapt to the stack**: fill the placeholders, set the `quality.json` commands (`on_write` lint, `on_stop` unit tests used by the stop gate, `suites`), agree on performance budgets, add the stack setup to CI. Check current tool docs; record each technical choice as a `tech-` decision. First task: the bdd agent sets up the BDD framework and the differential harness.
+   `<py> "${CLAUDE_PLUGIN_ROOT}/shared/scripts/bootstrap.py" <project> --team small --stack <component>=<preset> --git-init`
+   One `--stack` per component, each in its own folder (`--stack api=java-spring --stack web=vue`; a single component at the root: `--stack python`). Presets: python, node-ts, java-spring, vue, react, flutter; each gives the component its lint config with the Clean Code limits, its checks and suites in `quality.json`, its CI setup and its `.gitignore` lines; the developer's definition lists them all. For a stack without a preset, add `--lint <language>`, then adapt `quality.json` and CI by hand. The script installs agents, registry, hooks wired for this machine, CI, budgets, docs folders, `.gitignore`, a project copy of the references in `.claude/dev-orchestration/`, then runs the hook tests. It never overwrites files. Its report lists the `{{PLACEHOLDERS}}` left and the BDD tooling suggested per stack. Ask the user to restart Claude Code so the hooks apply.
+4. **Adapt to the stack**: fill the placeholders, check the generated `quality.json` commands (`on_write` lint, `on_stop` unit tests used by the stop gate, `suites`) and tool versions against current docs, agree on performance budgets. Record each technical choice as a `tech-` decision. First task: the bdd agent sets up the BDD framework and the differential harness.
 5. **Present** the organization and the plan to the user, get agreement, commit, start the first step.
 
 ## Procedure B — Handle a request
 
 1. **Receive** it. Re-read `CLAUDE.md`, `docs/spec/README.md` and the registry: the written spec and decisions are the memory, not the conversation.
 2. **Choose the circuit** — full, light or express; prefer light when it is safe, but anything touching an invariant or security is full ([workflow.md](${CLAUDE_PLUGIN_ROOT}/shared/references/workflow.md#circuits)).
-3. **Spec** (full and light): draft with the user, derive rules, edge cases and acceptance criteria, ask instead of inventing. Full circuit: **the reviewer** reviews the draft (most capable model, spec-critic checklist), then remaining questions, impact analysis, stabilize with the user's agreement, record decisions.
+3. **Spec** (full and light): draft with the user, derive rules, edge cases and acceptance criteria, ask instead of inventing. Full circuit: **the reviewer** reviews the draft (most capable model, spec-critic checklist), remaining questions, impact analysis, stabilize with the user's agreement, record decisions.
 4. **Split into small, easy tasks, parallel where possible** ([workflow.md](${CLAUDE_PLUGIN_ROOT}/shared/references/workflow.md#splitting-a-feature-into-tasks)): contract first, then vertical slices with disjoint write paths and explicit `depends_on`. For each task: write paths, model and effort with a reason, a self-contained brief ([task-brief.md](${CLAUDE_PLUGIN_ROOT}/shared/templates/task-brief.md)). Register with `registry_tool.py add`; never edit the registry JSON by hand.
 5. **Run in waves**: `registry_tool.py ready` → `start <id>` for each ready task → commit on the main branch → launch those agents in parallel (several developer agents at once when their paths are disjoint). Each agent must end its report with `Task <id> — DONE` or `— BLOCKED: <reason>`; on DONE a hook checks the work is committed, in scope, lint and unit tests green, then sets the task to `in_review` — only then launch the review and bdd conformance, each as a registry task with `--reviews <id>`. The review verdict moves the reviewed task by itself: "changes requested" → `changes_requested` (relaunch the author with the report), "approved" → `approved`. You never write code yourself: a write outside your own files needs the user's approval. Blocking finding → back to the developer; spec gap → back to step 3.
 6. **Integrate** one `approved` task at a time: `check-branch`, merge, `run_suite.py all`; the main branch stays green. Then the next wave.

@@ -25,7 +25,9 @@
 | `lint/detekt.yml` | `config/detekt.yml` | `--lint kotlin` | — |
 | `lint/.swiftlint.yml` | `.swiftlint.yml` | `--lint swift` | — |
 | `lint/.golangci.yml` | `.golangci.yml` | `--lint go` | — |
-| `lint/analysis_options.yaml` | `analysis_options.yaml` | `--lint dart` | DCM is paid: ask the user |
+| `lint/analysis_options.yaml` | `analysis_options.yaml` | `--lint dart` or `--stack flutter` | DCM is paid: ask the user |
+| `lint/eslint.vue.config.mjs`, `lint/eslint.react.config.mjs` | `<component>/eslint.config.mjs` | `--stack vue` / `--stack react` | — |
+| `lint/checkstyle.xml` | `<component>/checkstyle.xml` | `--stack java-spring` | — |
 | `task-brief.md` | prompt of each Agent launch | not copied | — |
 | `decision.md` | `docs/decisions/YYYY-MM-DD-[tech-]<slug>.md` | not copied (folder created) | per decision |
 | `spec-review.md`, `code-review.md` | `docs/reviews/{spec,code}/<task-id>.md` | not copied (folders created) | written by the reviewing agents |
@@ -33,6 +35,21 @@
 | `release.md` | `docs/releases/<version>.md` | not copied (folder created) | per test version |
 
 `.claude/dev-orchestration/VERSION` records the plugin version; `bootstrap.py <project> --check-version` compares it with the installed plugin, and `--upgrade` refreshes the kit and the hook scripts without touching project files.
+
+## Stack presets
+
+`--stack <component>=<preset>` (one per component, each in its own folder; `--stack <preset>` alone puts a single component at the project root). Presets live in `shared/presets/`:
+
+| Preset | Kind | Lint (Clean Code limits) | On write | When the agent stops | CI setup |
+|---|---|---|---|---|---|
+| `python` | backend | ruff (`ruff.toml`) | ruff | pytest `tests/unit` | setup-python, `.venv` + `requirements-dev.txt` |
+| `node-ts` | backend | ESLint + typescript-eslint | eslint | vitest related, tsc | setup-node, `npm ci` |
+| `java-spring` | backend | Checkstyle (`checkstyle.xml`) | — (Maven too slow per write) | checkstyle, `./mvnw test` | setup-java |
+| `vue` | frontend | ESLint + eslint-plugin-vue | eslint | vitest related, vue-tsc | setup-node, `npm ci` |
+| `react` | frontend | ESLint + react-hooks | eslint | vitest related, tsc | setup-node, `npm ci` |
+| `flutter` | frontend | `analysis_options.yaml` | dart analyze | flutter test `test/unit` | flutter-action, `pub get` |
+
+Each command runs in its component folder (`cwd` in `quality.json`); `{venv_python}` is the project's `.venv` interpreter; `./mvnw`-style wrappers are looked up in the component folder. In a full team each component gets its own agent (`backend-<component>` or `frontend-<component>`, with its folder as write area); in a small team the developer's definition lists the stacks. The report also gives the BDD tooling suggested per stack. A stack without a preset: `--backend` / `--frontend` / `--lint`, then adapt `quality.json` and CI by hand. To add a preset, copy one of `shared/presets/*.json`.
 
 The bootstrap also creates `docs/decisions/`, `docs/reviews/spec/`, `docs/reviews/code/`, `docs/ux/`, `docs/releases/`, `spikes/` and renders `docs/agents/assignments.md`.
 

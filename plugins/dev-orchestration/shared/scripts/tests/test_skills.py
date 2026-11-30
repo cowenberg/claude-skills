@@ -7,6 +7,8 @@ The live counterpart, in real Claude Code, is scripts/invocation_test.py.
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -62,6 +64,14 @@ class SkillFilesTest(unittest.TestCase):
             self.assertIn("Windows only", text, name)
             self.assertIn("Project boundary", text, name)
             self.assertIn("ensure_hooks.py", text, name)
+            self.assertIn("[dev-orchestration] hooks active", text, name)
+
+    def test_generated_from_the_common_source(self) -> None:
+        build = PLUGIN_ROOT / "shared" / "scripts" / "build_skills.py"
+        result = subprocess.run([sys.executable, str(build), "--check"], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, "run shared/scripts/build_skills.py: " + result.stderr)
+        for text in self.skills().values():
+            self.assertNotIn("<<", text)
 
     def test_skills_stay_short(self) -> None:
         for name, text in self.skills().items():

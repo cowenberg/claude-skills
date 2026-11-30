@@ -34,7 +34,8 @@ Verify each rule name and option against the installed tool version at bootstrap
 | Stack | Parameters | Nesting | Notes |
 |---|---|---|---|
 | Python — ruff | `PLR0913` with `lint.pylint.max-args = 3`; `PLR0917` with `max-positional-args = 3` (preview) | `PLR1702` with `max-nested-blocks = 3` (preview) | Preview rules need `preview = true` and `explicit-preview-rules = true`. Checked with ruff 0.17.6: 4 parameters flagged, `self` not counted, a 4th nested block flagged. Also `C901` (complexity). |
-| JavaScript / TypeScript — ESLint | `max-params: ["error", 3]` (TS: `@typescript-eslint/max-params` with `countVoidThis: false`) | `max-depth: ["error", 3]`, `max-nested-callbacks: ["error", 3]` | `complexity` as a complement. |
+| Java — Checkstyle | `ParameterNumber` `max = 3` (`ignoreOverriddenMethods`) | `NestedIfDepth`, `NestedForDepth`, `NestedTryDepth` with `max = 2` (levels allowed inside the outermost one) | No single check for mixed nesting (an `if` in a `for` in a `try`): the reviewer checks it. Records are exempt by construction. Template: `checkstyle.xml`. |
+| JavaScript / TypeScript — ESLint (Vue, React) | `max-params: ["error", 3]` (TS: `@typescript-eslint/max-params` with `countVoidThis: false`) | `max-depth: ["error", 3]`, `max-nested-callbacks: ["error", 3]` | `complexity` as a complement. |
 | Kotlin — detekt | `LongParameterList` (`functionThreshold: 4`, `constructorThreshold: 4`, `ignoreDataClasses: true`) | `NestedBlockDepth` (`threshold: 4`) | detekt thresholds trigger at "≥ threshold", hence 4 for a maximum of 3. |
 | Swift — SwiftLint | `function_parameter_count` (`warning: 3`, `error: 3`) | no control-flow nesting rule (`nesting` is about types) | `cyclomatic_complexity`; nesting checked by the reviewer. |
 | Go — golangci-lint (v2) | `revive` `argument-limit` `[3]` | `revive` `max-control-nesting` `[3]`, `nestif` | |

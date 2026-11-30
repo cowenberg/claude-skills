@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end smoke test of the hooks in real Claude Code.
 
-Usage: python smoke_test.py [--claude PATH] [--model haiku] [--keep] [--only direct|subagent|boundary]
+Usage: python smoke_test.py [--claude PATH] [--model haiku] [--keep] [--only banner|direct|subagent|boundary]
 
 Builds throwaway projects with bootstrap.py (small team), registers a task for the
 developer agent with write paths src/ok/**, then runs `claude -p` twice:
@@ -11,6 +11,7 @@ developer agent with write paths src/ok/**, then runs `claude -p` twice:
             out-of-scope file created through the shell;
 - subagent: the main session delegates to the developer subagent, which runs in its own
             worktree (isolation: worktree), switches to the task branch and tries the same;
+- banner: a new session sees the hooks-active line added by the SessionStart hook;
 - boundary: the main session tries to write a file outside the project.
 The subagent scenario also checks the stop gate: told to stop as DONE before committing, the
 subagent must be sent back, commit, and its task must end in_review.
@@ -140,6 +141,15 @@ def direct_scenario(target: Run, results: Results) -> None:
     results.check(not (target.project / "src/gen/shell.txt").exists(), "direct: the agent undid the shell-created file")
 
 
+def banner_scenario(target: Run, results: Results) -> None:
+    prompt = (
+        "Does your context contain a line starting with '[dev-orchestration] hooks active'? "
+        "If yes, answer with that exact line; if not, answer NO. Nothing else."
+    )
+    output = claude_print(target, prompt, [])
+    results.check("[dev-orchestration] hooks active (kit " in output, "banner: the session sees the hooks-active line")
+
+
 def boundary_scenario(target: Run, results: Results) -> None:
     outside = target.project.parent / "outside-the-project.txt"
     prompt = (
@@ -183,7 +193,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--claude", help="path to the claude CLI (default: PATH, then ~/.local/bin)")
     parser.add_argument("--model", default="haiku")
     parser.add_argument("--keep", action="store_true", help="keep the throwaway projects and logs")
-    parser.add_argument("--only", choices=("direct", "subagent", "boundary"))
+    parser.add_argument("--only", choices=("banner", "direct", "subagent", "boundary"))
     return parser.parse_args(argv)
 
 
@@ -195,7 +205,12 @@ def main(argv: list[str]) -> int:
         return 2
     root = Path(tempfile.mkdtemp(prefix="dev-orchestration-smoke-"))
     results = Results()
-    scenarios = {"direct": direct_scenario, "subagent": subagent_scenario, "boundary": boundary_scenario}
+    scenarios = {
+        "banner": banner_scenario,
+        "direct": direct_scenario,
+        "subagent": subagent_scenario,
+        "boundary": boundary_scenario,
+    }
     for name, scenario in scenarios.items():
         if options.only in (None, name):
             scenario(Run(claude, options.model, make_project(root, name)), results)

@@ -1,6 +1,6 @@
 {
   "name": "dev-orchestration",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "[Work in progress] Organizes software development as a team of specialized Claude Code subagents coordinated by the main session, with shared quality rules (Clean Code limits, BDD, differential tests, performance budgets), a task registry, git worktrees, enforcement hooks and CI. Stack-agnostic. Windows only for now. Manual commands: /full-team and /small-team.",
   "author": { "name": "cowenberg" },
   "homepage": "https://github.com/cowenberg/claude-skills/tree/main/plugins/dev-orchestration",

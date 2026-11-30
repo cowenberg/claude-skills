@@ -76,6 +76,7 @@ Defined in `.claude/hooks/hooks.json`, wired per machine into `.claude/settings.
 
 | Event / matcher | Script | Behavior |
 |---|---|---|
+| `SessionStart` | `session_banner.py` | Adds `[dev-orchestration] hooks active (kit …, Python …)` to Claude's context. The skills check this line at step 0: if it is missing, the hooks are not running (no restart since wiring, folder not trusted, broken Python) and no agent is launched. Declared in the same settings file and run by the same interpreter as the guards, so its line proves they are loaded; it writes nothing. |
 | `PreToolUse` `Write\|Edit\|MultiEdit\|NotebookEdit` | `scope_guard.py` | Finds the current task and blocks (exit 2, reason on stderr) any write outside its `write_paths`, in the orchestrator's files, in acceptance paths for non-bdd agents, or outside a read-only role's report folder. Main session: its own files and `docs/` are allowed, acceptance paths are blocked, anything else is asked to the user (the orchestrator does not code features). |
 | `PreToolUse` `Bash\|PowerShell` | `bash_guard.py` | Subagents: no push, no history-destroying git command; read-only agents limited to `readonly_bash_allow`, no redirection or substitution. Main session: an `ask` decision before force push, `reset --hard`, `clean -f`, history rewrite, remote branch deletion. |
 | `PostToolUse` `Write\|Edit\|MultiEdit\|NotebookEdit` | `post_write_check.py` | Runs the `on_write` checks of `quality.json` matching the file (lint, fast tests of the module). Failure → exit 2: the output reaches the agent immediately. |

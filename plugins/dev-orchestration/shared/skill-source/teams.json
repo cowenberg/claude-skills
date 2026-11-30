@@ -1,0 +1,35 @@
+{
+  "_doc": "Values that differ between the two skills. build_skills.py fills <<KEY>> in SKILL.md.template with them and writes skills/<NAME>/SKILL.md.",
+  "full": {
+    "NAME": "full-team",
+    "DESCRIPTION": "Start or continue a software project with the FULL dev-orchestration team — the main session as orchestrator, plus spec-critic, bdd, reviewer, and backend and frontend agents per module and surface — with Clean Code limits, BDD, differential tests, performance budgets, a task registry, worktrees, enforcement hooks and CI. Windows only for now. Manual only - run /full-team followed by a project description or a request.",
+    "TEAM": "full",
+    "OTHER": "small",
+    "TEAM_SENTENCE": "",
+    "ROLES_HINT": "",
+    "UNDERSTAND_EXTRA": ", and the modules and surfaces (one backend agent per disjoint module set, one frontend agent per surface)",
+    "STACK_AGENTS": ", and its own agent (`backend-<component>` or `frontend-<component>`)",
+    "NO_PRESET": "name the agents with `--backend <name>` / `--frontend <surface>` and add",
+    "CIRCUIT_HINT": "when in doubt the more complete; ",
+    "SPEC_REVIEW": "spec-critic review",
+    "TASK_AGENT": "agent, ",
+    "PARALLEL_NOTE": "",
+    "AUTHOR": "author"
+  },
+  "small": {
+    "NAME": "small-team",
+    "DESCRIPTION": "Start or continue a software project with the SMALL dev-orchestration team — the main session as orchestrator, plus developer agents, a bdd agent and a reviewer (who also reviews the spec) — with the same quality rules, task registry, worktrees, enforcement hooks and CI as the full team, at a much lower token cost. For small projects and tight deadlines. Windows only for now. Manual only - run /small-team followed by a project description or a request.",
+    "TEAM": "small",
+    "OTHER": "full",
+    "TEAM_SENTENCE": " The team: **developer** (all implementation; several developer tasks can run in parallel), **bdd** (scenarios, step definitions, differential tests), **reviewer** (code and spec reviews).",
+    "ROLES_HINT": " (see *Team size* and *Developer*)",
+    "UNDERSTAND_EXTRA": "",
+    "STACK_AGENTS": "; the developer's definition lists them all",
+    "NO_PRESET": "add",
+    "CIRCUIT_HINT": "prefer light when it is safe, but ",
+    "SPEC_REVIEW": "**the reviewer** reviews the draft (most capable model, spec-critic checklist)",
+    "TASK_AGENT": "",
+    "PARALLEL_NOTE": " (several developer agents at once when their paths are disjoint)",
+    "AUTHOR": "developer"
+  }
+}
