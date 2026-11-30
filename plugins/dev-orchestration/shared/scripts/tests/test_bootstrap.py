@@ -15,8 +15,6 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-import bootstrap  # noqa: E402
-
 
 class BootstrapTestCase(unittest.TestCase):
     def setUp(self) -> None:
@@ -46,31 +44,25 @@ class FullTeamTest(BootstrapTestCase):
             self.assertTrue((self.target / rel_path).exists(), rel_path)
         self.assertNotIn("{{KIT_DIR}}", self.read(".claude/agents/reviewer.md"))
         self.assertTrue((self.target / ".claude/dev-orchestration/references/clean-code.md").exists())
-        self.assertNotIn("{{PYTHON}}", self.read("CLAUDE.md"))
         self.assertIn("to fill in CLAUDE.md", result.stdout)
 
 
 class DetailsTest(BootstrapTestCase):
-    def test_hook_commands_use_a_working_interpreter(self) -> None:
+    def test_hooks_are_wired_for_this_machine_only(self) -> None:
         self.assertEqual(self.bootstrap("--skip-tests").returncode, 0)
-        settings = json.loads(self.read(".claude/settings.json"))
-        handlers = [h for groups in settings["hooks"].values() for g in groups for h in g["hooks"]]
+        local = json.loads(self.read(".claude/settings.local.json"))
+        handlers = [h for groups in local["hooks"].values() for g in groups for h in g["hooks"]]
         self.assertEqual(len(handlers), 4)
-        for handler in handlers:
-            command = (handler["command"], *handler["args"][:-1])
-            self.assertTrue(bootstrap.works(command), command)
+        self.assertTrue(all(h["command"] == sys.executable for h in handlers))
+        self.assertNotIn("hooks", json.loads(self.read(".claude/settings.json")))
+        self.assertIn(".claude/settings.local.json", self.read(".gitignore"))
 
-    def test_python_can_be_forced(self) -> None:
-        result = self.bootstrap("--skip-tests", "--python", "definitely-not-python")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("no working Python", result.stderr)
-
-    def test_compact_team(self) -> None:
-        self.assertEqual(self.bootstrap("--skip-tests", "--team", "compact").returncode, 0)
+    def test_small_team(self) -> None:
+        self.assertEqual(self.bootstrap("--skip-tests", "--team", "small").returncode, 0)
         agents = sorted(p.name for p in (self.target / ".claude/agents").iterdir())
         self.assertEqual(agents, ["bdd.md", "developer.md", "reviewer.md"])
         policy = json.loads(self.read("docs/agents/assignments.json"))["policy"]
-        self.assertEqual(policy["team"], "compact")
+        self.assertEqual(policy["team"], "small")
         self.assertIn("docs/reviews/spec/**", policy["role_write_roots"]["reviewer"])
 
     def test_existing_files_are_kept_and_settings_merged(self) -> None:
@@ -85,18 +77,19 @@ class DetailsTest(BootstrapTestCase):
         settings = json.loads(self.read(".claude/settings.json"))
         self.assertEqual(settings["permissions"]["allow"], ["Bash(npm test)"])
         self.assertIn("Stop", settings["hooks"])
-        self.assertEqual(len(settings["hooks"]["PreToolUse"]), 2)
+        self.assertIn("Read(./.env)", settings["permissions"]["deny"])
         gitignore = self.read(".gitignore")
         self.assertTrue(gitignore.startswith("secret.txt\n"))
         self.assertIn("node_modules/", gitignore)
 
     def test_second_run_changes_nothing(self) -> None:
         self.bootstrap("--skip-tests")
-        before = self.read(".claude/settings.json")
+        before = (self.read(".claude/settings.json"), self.read(".claude/settings.local.json"))
         result = self.bootstrap("--skip-tests")
         self.assertEqual(result.returncode, 0)
         self.assertIn("kept existing", result.stdout)
-        self.assertEqual(self.read(".claude/settings.json"), before)
+        self.assertIn("already wired", result.stdout)
+        self.assertEqual((self.read(".claude/settings.json"), self.read(".claude/settings.local.json")), before)
 
     def test_refuses_a_non_repository_without_git_init(self) -> None:
         self.target.mkdir(parents=True)

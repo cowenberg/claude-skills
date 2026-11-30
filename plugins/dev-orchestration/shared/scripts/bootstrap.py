@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Install the dev-orchestration organization in a project (Procedure A, step 3).
+"""Install the dev-orchestration organization in a project (Procedure A of /full-team and /small-team).
 
-Usage (run with any Python 3.10+; paths are examples):
-  python bootstrap.py PROJECT_DIR [--team full|compact] [--backend NAME ...] [--frontend SURFACE ...]
-                      [--lint python|typescript|kotlin|swift|go|dart ...] [--python "py -3"]
+Usage (run it with the Python 3.10+ that works on this machine: python, py -3 or python3):
+  python bootstrap.py PROJECT_DIR [--team full|small] [--backend NAME ...] [--frontend SURFACE ...]
+                      [--lint python|typescript|kotlin|swift|go|dart ...]
                       [--git-init] [--force] [--update-kit] [--skip-tests]
 
 What it does, without ever overwriting an existing file (unless --force):
 - copies the agent definitions for the chosen team, CLAUDE.md, the spec index, the task
   registry, review/decision templates' folders, the hooks and their tests, the CI workflow,
   the performance budgets and the chosen lint configs;
-- detects a working Python interpreter (python3 is a Microsoft Store stub on many Windows
-  machines) and writes it into the hook commands of .claude/settings.json (merged into an
-  existing file);
+- wires the hooks for this machine with .claude/hooks/ensure_hooks.py, run by the same
+  interpreter as this script: they go to .claude/settings.local.json (never committed) with
+  that interpreter's absolute path; .claude/settings.json only gets shared permissions;
 - copies the references and report templates the agents read into .claude/dev-orchestration/
   (the "kit"), so the project never depends on the installed plugin version (--update-kit
   refreshes it after a plugin update);
-- merges .gitignore, fills {{KIT_DIR}} and {{PYTHON}}, renders the registry view;
+- merges .gitignore, fills {{KIT_DIR}}, renders the registry view;
 - runs the hook tests in the project.
 Other {{PLACEHOLDERS}} are listed at the end: the orchestrator fills them with the user.
 Exit code 0 = installed and hook tests green; 1 = something needs attention (see the report).
@@ -28,7 +28,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -54,9 +53,11 @@ KIT_FILES = (
     "templates/spec/domain.md",
     "templates/agents/spec-critic.md",
 )
-VERSION_CHECK = "import sys; raise SystemExit(sys.version_info < (3, 10))"
+MINIMUM_PYTHON = (3, 10)
 HOOK_FILES = (
     "registry.py",
+    "ensure_hooks.py",
+    "hooks.json",
     "scope_guard.py",
     "bash_guard.py",
     "post_write_check.py",
@@ -103,32 +104,7 @@ class Install:
 
     target: Path
     options: argparse.Namespace
-    python: tuple[str, ...]
     report: Report
-
-
-# ---------- interpreter ----------
-
-
-def interpreter_candidates() -> list[tuple[str, ...]]:
-    if os.name == "nt":
-        return [("python",), ("py", "-3"), ("python3",)]
-    return [("python3",), ("python",)]
-
-
-def works(candidate: tuple[str, ...]) -> bool:
-    if shutil.which(candidate[0]) is None:
-        return False
-    try:
-        result = subprocess.run([*candidate, "-c", VERSION_CHECK], capture_output=True, timeout=30, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return result.returncode == 0
-
-
-def detect_python(requested: str | None) -> tuple[str, ...] | None:
-    candidates = [tuple(requested.split())] if requested else interpreter_candidates()
-    return next((candidate for candidate in candidates if works(candidate)), None)
 
 
 # ---------- plan ----------
@@ -139,7 +115,7 @@ def agent(name: str, replacements: tuple[tuple[str, str], ...] = ()) -> Copy:
 
 
 def agent_copies(options: argparse.Namespace) -> list[Copy]:
-    if options.team == "compact":
+    if options.team == "small":
         return [agent(name) for name in ("bdd", "reviewer", "developer")]
     copies = [agent(name) for name in ("spec-critic", "bdd", "reviewer")]
     for name in options.backend or ["backend"]:
@@ -173,7 +149,7 @@ def lint_copies(options: argparse.Namespace) -> list[tuple[str, str]]:
 
 
 def common_replacements(install: Install) -> tuple[tuple[str, str], ...]:
-    return (("{{KIT_DIR}}", KIT_DIR), ("{{PYTHON}}", " ".join(install.python)))
+    return (("{{KIT_DIR}}", KIT_DIR),)
 
 
 def write_new(install: Install, copy: Copy, content: str) -> None:
@@ -198,28 +174,14 @@ def registry_content(options: argparse.Namespace) -> str:
     registry = json.loads((TEMPLATES / "assignments.json").read_text(encoding="utf-8"))
     policy = registry.setdefault("policy", {})
     policy["team"] = options.team
-    if options.team == "compact":
+    if options.team == "small":
         policy["readonly_agents"] = ["reviewer"]
         policy["role_write_roots"] = {"reviewer": ["docs/reviews/code/**", "docs/reviews/spec/**"]}
     return json.dumps(registry, indent=2, ensure_ascii=False) + "\n"
 
 
-def hook_settings(python: tuple[str, ...]) -> dict:
-    settings = json.loads((TEMPLATES / "hooks/settings.json").read_text(encoding="utf-8"))
-    for groups in settings["hooks"].values():
-        for handler in (h for group in groups for h in group["hooks"]):
-            handler["command"] = python[0]
-            handler["args"] = [*python[1:], *handler["args"]]
-    return settings
-
-
-def merge_hooks(existing: dict, ours: dict) -> dict:
-    """Add our hook groups to an existing settings file, skipping scripts already wired."""
-    present = json.dumps(existing.get("hooks", {}))
-    hooks = existing.setdefault("hooks", {})
-    for event, groups in ours["hooks"].items():
-        new_groups = [g for g in groups if g["hooks"][0]["args"][-1] not in present]
-        hooks.setdefault(event, []).extend(new_groups)
+def merge_settings(existing: dict, ours: dict) -> dict:
+    """Add our shared permissions to an existing .claude/settings.json; keep everything else."""
     existing.setdefault("$schema", ours["$schema"])
     deny = existing.setdefault("permissions", {}).setdefault("deny", [])
     deny.extend(rule for rule in ours["permissions"]["deny"] if rule not in deny)
@@ -228,15 +190,23 @@ def merge_hooks(existing: dict, ours: dict) -> dict:
 
 def install_settings(install: Install) -> None:
     path = install.target / ".claude/settings.json"
-    ours = hook_settings(install.python)
+    ours = json.loads((TEMPLATES / "hooks/settings.json").read_text(encoding="utf-8"))
     if path.exists():
-        merged = merge_hooks(json.loads(path.read_text(encoding="utf-8")), ours)
-        install.report.notes.append(".claude/settings.json existed: hooks merged into it")
+        merged = merge_settings(json.loads(path.read_text(encoding="utf-8")), ours)
+        install.report.notes.append(".claude/settings.json existed: shared permissions merged into it")
     else:
         merged = ours
         install.report.created.append(".claude/settings.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def wire_hooks(install: Install) -> None:
+    wired = run_in_project(install, ".claude/hooks/ensure_hooks.py")
+    if wired.returncode != 0:
+        install.report.problems.append(f"hook wiring failed: {wired.stderr.strip()}")
+        return
+    install.report.notes.append(wired.stdout.strip())
 
 
 def install_gitignore(install: Install) -> None:
@@ -266,7 +236,7 @@ def install_folders(install: Install) -> None:
 def run_in_project(install: Install, *args: str) -> subprocess.CompletedProcess:
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(install.target))
     return subprocess.run(
-        [*install.python, *args], cwd=install.target, env=env, capture_output=True, text=True, check=False
+        [sys.executable, *args], cwd=install.target, env=env, capture_output=True, text=True, check=False
     )
 
 
@@ -310,7 +280,7 @@ def remaining_placeholders(install: Install) -> dict[str, list[str]]:
 def print_report(install: Install) -> None:
     report = install.report
     print(f"[bootstrap] project: {install.target}")
-    print(f"[bootstrap] team: {install.options.team}; hook interpreter: {' '.join(install.python)}")
+    print(f"[bootstrap] team: {install.options.team}; hook interpreter: {sys.executable}")
     print(f"[bootstrap] created ({len(report.created)}): " + ", ".join(report.created))
     if report.skipped:
         print(f"[bootstrap] kept existing ({len(report.skipped)}): " + ", ".join(report.skipped))
@@ -328,11 +298,10 @@ def print_report(install: Install) -> None:
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", type=Path)
-    parser.add_argument("--team", choices=("full", "compact"), default="full")
+    parser.add_argument("--team", choices=("full", "small"), default="full")
     parser.add_argument("--backend", action="append", help="backend agent name (full team; default: backend)")
     parser.add_argument("--frontend", action="append", help="frontend surface, e.g. web or mobile (full team)")
     parser.add_argument("--lint", action="append", choices=sorted(LINT_FILES))
-    parser.add_argument("--python", help='interpreter command for hooks, e.g. "py -3" (default: auto-detect)')
     parser.add_argument("--git-init", action="store_true", help="initialize a git repository if needed")
     parser.add_argument("--force", action="store_true", help="overwrite existing files")
     parser.add_argument("--update-kit", action="store_true", help=f"refresh {KIT_DIR}/ after a plugin update")
@@ -346,6 +315,7 @@ def install_all(install: Install) -> None:
     registry = Copy("templates/assignments.json", "docs/agents/assignments.json")
     write_new(install, registry, registry_content(install.options))
     install_settings(install)
+    wire_hooks(install)
     install_gitignore(install)
     install_folders(install)
     finish(install)
@@ -353,12 +323,11 @@ def install_all(install: Install) -> None:
 
 def main(argv: list[str]) -> int:
     options = parse_args(argv)
-    python = detect_python(options.python)
-    if python is None:
-        print("[bootstrap] no working Python 3.10+ found (tried python, py -3, python3); use --python", file=sys.stderr)
+    if sys.version_info < MINIMUM_PYTHON:
+        print("[bootstrap] Python 3.10+ is needed: run this script with python, py -3 or python3", file=sys.stderr)
         return 1
     options.target.mkdir(parents=True, exist_ok=True)
-    install = Install(options.target.resolve(), options, python, Report())
+    install = Install(options.target.resolve(), options, Report())
     if ensure_git(install):
         install_all(install)
     print_report(install)

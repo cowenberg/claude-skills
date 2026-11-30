@@ -25,17 +25,17 @@ Hooks enforce the write rules ([conflicts-and-enforcement.md](conflicts-and-enfo
 
 ## Team size
 
-Chosen by the command the user types: **`/dev-full`** or **`/dev-compact`**. Recorded in the registry policy (`team`) at bootstrap.
+Chosen by the command the user types: **`/full-team`** or **`/small-team`**. Recorded in the registry policy (`team`) at bootstrap.
 
-| | Full team | Compact team |
+| | Full team | Small team |
 |---|---|---|
 | Agents | spec-critic, bdd, reviewer, `backend[-<module>]`, `frontend-<surface>` | `developer`, bdd, reviewer |
 | Fits | several surfaces or modules worth parallelizing, sensitive domain, long-lived product | one person's project, small app, tight deadline, prototype heading to a v0 |
 | Spec review | spec-critic | reviewer (most capable model), same checklist, report in `docs/reviews/spec/` |
-| Parallelism | one branch per module/surface | mostly sequential: one developer task at a time, bdd in parallel |
+| Parallelism | one branch per module/surface | several `developer` tasks in parallel when their paths are disjoint, bdd in parallel |
 | Token cost | high: every subagent starts cold | much lower |
 
-Everything else is identical: circuits, registry, hooks, definition of done. Switch from compact to full (the user types `/dev-full` in a compact project, or a second surface or module would gain from parallel work): with the user's agreement, add the agents with the bootstrap (`--team full --backend … --frontend …`; existing files are kept), update `policy.team` and the registry tasks of `developer`, and record a `tech-` decision. Going from full to compact is the reverse: add `developer`, stop assigning tasks to the other implementation agents.
+Everything else is identical: circuits, registry, hooks, definition of done. Switch from small to full (the user types `/full-team` in a small-team project, or a second surface or module would gain from parallel work): with the user's agreement, add the agents with the bootstrap (`--team full --backend … --frontend …`; existing files are kept), update `policy.team` and the registry tasks of `developer`, and record a `tech-` decision. Going from full to small is the reverse: add `developer`, stop assigning tasks to the other implementation agents.
 
 ## Orchestrator (main session)
 
@@ -96,9 +96,9 @@ One or more, per surface (mobile app, web…), named `frontend-<surface>`. Each 
 - Each delivered screen gets a short usability review in `docs/ux/` ([../templates/usability-review.md](../templates/usability-review.md)): main task, what a hurried user understands in 5 seconds, frictions found.
 - Consumes the API exactly as the contract defines it; reviews (without modifying) the contract proposals that concern it.
 
-## Developer (compact team)
+## Developer (small team)
 
-The single implementation agent of a compact team: backend, frontend and data, with the rules of both sections above and below (Krug and usability reviews for screens; security, invariants and performance for the backend). One developer task at a time.
+The implementation agent of a small team: backend, frontend and data, with the rules of both sections above and below (Krug and usability reviews for screens; security, invariants and performance for the backend). Several developer tasks can run in parallel, each in its own worktree and branch, when their write paths are disjoint.
 
 ## Backend
 

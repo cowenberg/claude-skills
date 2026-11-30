@@ -1,6 +1,6 @@
 # Templates — install map
 
-**Do not copy these by hand:** `scripts/bootstrap.py` installs them (started by `/dev-full` or `/dev-compact`), never overwriting existing files, and fills `{{KIT_DIR}}` (`.claude/dev-orchestration`, the project's copy of the references and report templates the agents read; refresh it after a plugin update with `--update-kit`) and `{{PYTHON}}` (the interpreter that works on this machine). Its report lists the other `{{PLACEHOLDERS}}`, which the orchestrator fills with the user. This table says where each template goes and what to adapt afterwards.
+**Do not copy these by hand:** `scripts/bootstrap.py` installs them (started by `/full-team` or `/small-team`), never overwriting existing files, and fills `{{KIT_DIR}}` (`.claude/dev-orchestration`, the project's copy of the references and report templates the agents read; refresh it after a plugin update with `--update-kit`). Hooks are wired per machine by `.claude/hooks/ensure_hooks.py` (into `.claude/settings.local.json`, never committed). Its report lists the other `{{PLACEHOLDERS}}`, which the orchestrator fills with the user. This table says where each template goes and what to adapt afterwards.
 
 | Template | Destination | Installed | Adapt afterwards |
 |---|---|---|---|
@@ -9,12 +9,13 @@
 | `agents/reviewer.md` | `.claude/agents/reviewer.md` | always | — (project memory in `.claude/agent-memory/reviewer/`) |
 | `agents/backend.md` | `.claude/agents/<name>.md` | full team, one per `--backend` | modules, paths, stack; mark the contract owner |
 | `agents/frontend.md` | `.claude/agents/frontend-<surface>.md` | full team, one per `--frontend` | paths, stack |
-| `agents/developer.md` | `.claude/agents/developer.md` | compact team | stack |
+| `agents/developer.md` | `.claude/agents/developer.md` | small team | stack |
 | `CLAUDE.md` | `CLAUDE.md` | always | product, invariants, stack, product language — keep it short |
 | `spec/README.md` | `docs/spec/README.md` | always | domains, invariants, actors, glossary, budgets |
 | `spec/domain.md` | `docs/spec/<domain>.md` | by the orchestrator, per domain | — |
 | `assignments.json` | `docs/agents/assignments.json` | always (with `policy.team`) | `model_tiers` after checking the current models |
-| `hooks/settings.json` | `.claude/settings.json` | always (merged into an existing file) | — |
+| `hooks/settings.json` | `.claude/settings.json` | always (shared permissions, merged into an existing file) | — |
+| `hooks/hooks.json` + `hooks/ensure_hooks.py` | `.claude/hooks/` → wired into `.claude/settings.local.json` | always, per machine | — (re-run `ensure_hooks.py` on each machine; the skills do it at every session) |
 | `hooks/*.py`, `hooks/quality.json`, `hooks/tests/` | `.claude/hooks/` | always | `quality.json`: `on_write` checks and `suites` for the stack (`{python}` for Python commands) |
 | `gitignore` | `.gitignore` | always (lines merged) | add the stack's generated files |
 | `ci/ci.yml` | `.github/workflows/ci.yml` | always | stack setup steps, services; check action versions |

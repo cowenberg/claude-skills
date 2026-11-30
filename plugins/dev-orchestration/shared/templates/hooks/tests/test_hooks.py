@@ -203,6 +203,25 @@ class BashGuardTest(ProjectTestCase):
     def test_agent_cannot_push(self) -> None:
         self.assertEqual(self.bash("git push origin task/T1", "backend").code, 2)
 
+    def test_changes_outside_the_project_are_asked_or_blocked(self) -> None:
+        commands = (
+            "npm install -g typescript",
+            "pip install --user requests",
+            "git config --global user.name X",
+            "setx PATH C:\\tools",
+            "winget install Python.Python.3.12",
+            "sudo apt install nodejs",
+            "reg add HKCU\\Software\\X",
+        )
+        for command in commands:
+            main = self.bash(command, None)
+            self.assertEqual(json.loads(main.stdout)["hookSpecificOutput"]["permissionDecision"], "ask", command)
+            self.assertEqual(self.bash(command, "backend").code, 2, command)
+
+    def test_project_local_installs_pass(self) -> None:
+        for command in ("npm install --save-dev vitest", "pip install -r requirements.txt", "git config user.name X"):
+            self.assertEqual(self.bash(command, "backend").code, 0, command)
+
     def test_agent_cannot_reset_hard(self) -> None:
         self.assertEqual(self.bash("git reset --hard HEAD~1", "backend").code, 2)
 
@@ -396,6 +415,95 @@ class PythonPlaceholderTest(unittest.TestCase):
 
     def test_missing_executable(self) -> None:
         self.assertIsNone(reg.resolve_command(["definitely-not-an-installed-tool"]))
+
+
+class ProjectBoundaryTest(ScopeGuardTest):
+    def outside_event(self, path: Path, agent: str | None, extra: dict | None = None) -> dict:
+        event = {"tool_name": "Write", "cwd": str(self.root), "tool_input": {"file_path": str(path), "content": "x"}}
+        if agent:
+            event["agent_type"] = agent
+        event.update(extra or {})
+        return event
+
+    def test_nobody_writes_outside_the_project(self) -> None:
+        with tempfile.TemporaryDirectory() as other:
+            target = Path(other) / "notes.txt"
+            for agent in (None, "backend"):
+                result = self.run_script("scope_guard.py", self.outside_event(target, agent))
+                self.assertEqual(result.code, 2, agent)
+                self.assertIn("outside the project", result.stderr)
+
+    def test_session_folders_are_allowed_to_the_main_session(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            event = self.outside_event(Path(scratch) / "draft.md", None, {"scratchpad_dir": scratch})
+            self.assertEqual(self.run_script("scope_guard.py", event).code, 0)
+
+    def test_worktrees_of_the_project_are_inside(self) -> None:
+        with tempfile.TemporaryDirectory() as parent:
+            worktree = Path(parent) / "wt"
+            git(self.root, "worktree", "add", "-q", "-b", "task/T9", str(worktree))
+            self.write_registry([dict(BACKEND_TASK, branch="task/T9")])
+            event = self.outside_event(worktree / "src/api/x.py", "backend")
+            result = self.run_script("scope_guard.py", event)
+            git(self.root, "worktree", "remove", "--force", str(worktree))
+            self.assertEqual(result.code, 0, result.stderr)
+
+
+class EnsureHooksTest(ProjectTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        hooks_dir = self.root / ".claude/hooks"
+        hooks_dir.mkdir(parents=True, exist_ok=True)
+        for name in ("ensure_hooks.py", "hooks.json"):
+            (hooks_dir / name).write_text((HOOKS_DIR / name).read_text(encoding="utf-8"), encoding="utf-8")
+        self.local = self.root / ".claude/settings.local.json"
+
+    def ensure(self) -> HookResult:
+        result = subprocess.run(
+            [sys.executable, str(self.root / ".claude/hooks/ensure_hooks.py")],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return HookResult(result.returncode, result.stdout, result.stderr)
+
+    def test_hooks_use_this_machines_interpreter(self) -> None:
+        self.assertEqual(self.ensure().code, 0)
+        settings = json.loads(self.local.read_text(encoding="utf-8"))
+        handlers = [h for groups in settings["hooks"].values() for g in groups for h in g["hooks"]]
+        self.assertEqual(len(handlers), 4)
+        self.assertTrue(all(h["command"] == sys.executable for h in handlers))
+        self.assertTrue(all(h["args"][0].startswith("${CLAUDE_PROJECT_DIR}/.claude/hooks/") for h in handlers))
+
+    def test_idempotent_and_keeps_other_settings(self) -> None:
+        own = {"permissions": {"allow": ["Bash(npm test)"]}, "hooks": {"Stop": [{"hooks": [{"command": "x"}]}]}}
+        self.local.write_text(json.dumps(own), encoding="utf-8")
+        self.ensure()
+        first = self.local.read_text(encoding="utf-8")
+        self.assertIn("already wired", self.ensure().stdout)
+        self.assertEqual(self.local.read_text(encoding="utf-8"), first)
+        settings = json.loads(first)
+        self.assertEqual(settings["permissions"]["allow"], ["Bash(npm test)"])
+        self.assertEqual(len(settings["hooks"]["PreToolUse"]), 2)
+        self.assertIn("Stop", settings["hooks"])
+
+
+class ReadyTest(ProjectTestCase):
+    def test_ready_lists_a_parallel_batch(self) -> None:
+        tasks = [
+            dict(BACKEND_TASK, status="done"),
+            dict(BACKEND_TASK, id="T2", status="planned", depends_on=["T1"], write_paths=["src/web/**"]),
+            dict(BACKEND_TASK, id="T3", status="planned", write_paths=["src/mobile/**"]),
+            dict(BACKEND_TASK, id="T4", status="planned", write_paths=["src/web/list/**"]),
+            dict(BACKEND_TASK, id="T5", status="planned", depends_on=["T3"], write_paths=["docs/x.md"]),
+        ]
+        self.write_registry(tasks)
+        result = self.run_script("registry_tool.py", {}, "ready")
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertIn("ready: T2", result.stdout)
+        self.assertIn("ready: T3", result.stdout)
+        self.assertIn("not yet: T4 (paths overlap", result.stdout)
+        self.assertIn("not yet: T5 (waits for T3)", result.stdout)
 
 
 class BudgetTest(unittest.TestCase):

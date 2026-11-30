@@ -4,6 +4,9 @@
 - History-destroying git commands (force push, reset --hard, clean -f,
   filter-branch, remote branch deletion): the main session is asked for
   confirmation; subagents are blocked.
+- Commands that change things outside the project (global installs, user or system
+  configuration, environment variables, registry, package managers): the main session is
+  asked for confirmation; subagents are blocked. Development stays inside the project.
 - Subagents never push: the orchestrator integrates.
 - Read-only agents (reviewer, spec-critic) may only run commands from the
   policy's readonly_bash_allow list, without redirection or substitution.
@@ -26,6 +29,18 @@ DESTRUCTIVE_PATTERNS = (
     (r"\bgit\s+(filter-branch|filter-repo)\b", "rewrites history"),
     (r"\bgit\s+reset\b.*\s--hard\b", "discards commits and uncommitted work"),
     (r"\bgit\s+clean\s+-\w*f", "deletes untracked files"),
+)
+OUTSIDE_PROJECT_PATTERNS = (
+    (r"\bnpm\s+(install|i|add|uninstall|update|link)\b.*\s(-g|--global)\b", "global npm package"),
+    (r"\b(pnpm|yarn)\s+(global\b|add\b.*\s(-g|--global)\b)", "global package"),
+    (r"\bpip3?\s+install\b.*\s--user\b", "pip install --user writes in the user account"),
+    (r"\b(pipx|uv\s+tool)\s+install\b", "installs a tool for the whole user account"),
+    (r"\b(npm|pip3?|yarn|pnpm)\s+config\s+set\b", "changes tool configuration for the user account"),
+    (r"\bgit\s+config\s+.*(--global|--system)\b", "changes git configuration outside the project"),
+    (r"\bsetx\b|SetEnvironmentVariable", "changes persistent environment variables"),
+    (r"\b(winget|choco|scoop)\s+(install|upgrade|uninstall)\b", "installs software on the machine"),
+    (r"\b(brew|apt|apt-get|dnf|yum|pacman|snap)\s+(install|upgrade|remove)\b|\bsudo\b", "changes the system"),
+    (r"\b(Set|New|Remove)-ItemProperty\b.*\bHK(CU|LM)|\breg\s+(add|delete)\b", "changes the Windows registry"),
 )
 AGENT_ONLY_PATTERNS = ((r"\bgit\s+push\b", "only the orchestrator pushes; commit on your task branch and report"),)
 SEGMENT_SEPARATORS = re.compile(r"&&|\|\||;|\||\n")
@@ -51,7 +66,7 @@ def ask(reason: str) -> int:
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "ask",
-            "permissionDecisionReason": f"Irreversible git action ({reason}): needs the user's explicit approval.",
+            "permissionDecisionReason": f"{reason}: needs the user's explicit approval.",
         }
     }
     print(json.dumps(output))
@@ -64,7 +79,11 @@ def block(agent: str, reason: str) -> int:
 
 
 def evaluate_agent(command: str, agent: str, policy: dict) -> int:
-    reason = first_match(command, DESTRUCTIVE_PATTERNS) or first_match(command, AGENT_ONLY_PATTERNS)
+    reason = (
+        first_match(command, DESTRUCTIVE_PATTERNS)
+        or first_match(command, OUTSIDE_PROJECT_PATTERNS)
+        or first_match(command, AGENT_ONLY_PATTERNS)
+    )
     if reason is None and agent in policy["readonly_agents"]:
         reason = readonly_violation(command, policy["readonly_bash_allow"])
     return block(agent, reason) if reason else 0
@@ -79,8 +98,11 @@ def main() -> int:
     command = (event.get("tool_input") or {}).get("command") or ""
     agent = event.get("agent_type") or None
     if agent is None:
-        reason = first_match(command, DESTRUCTIVE_PATTERNS)
-        return ask(reason) if reason else 0
+        destructive = first_match(command, DESTRUCTIVE_PATTERNS)
+        outside = first_match(command, OUTSIDE_PROJECT_PATTERNS)
+        if destructive:
+            return ask(f"Irreversible git action ({destructive})")
+        return ask(f"Change outside the project ({outside})") if outside else 0
     try:
         registry = reg.load_registry(reg.project_dir())
     except reg.RegistryError:

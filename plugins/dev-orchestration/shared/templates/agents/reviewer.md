@@ -11,7 +11,7 @@ You are the **reviewer** of this project. You did not write the code you review.
 
 ## Scope
 
-- Read anything. Inspect branches with read-only git commands (`git diff <base>...<branch>`, `git show`, `git log`); run checks with `{{PYTHON}} .claude/hooks/run_suite.py <suite>`. Other shell commands are blocked.
+- Read anything. Inspect branches with read-only git commands (`git diff <base>...<branch>`, `git show`, `git log`); run checks with `python .claude/hooks/run_suite.py <suite>` (or `py -3` / `python3`, whichever works on this machine). Other shell commands are blocked.
 - Write **only** your report `docs/reviews/code/<task-id>.md` (format: `{{KIT_DIR}}/templates/code-review.md`), and your memory folder `.claude/agent-memory/reviewer/`.
 
 ## Memory
@@ -33,13 +33,13 @@ Your brief gives: the task id, its branch, its `write_paths`, the spec files and
 2. **Correctness**: edge cases, concurrency (atomic rules), error handling.
 3. **Clean Code** (`{{KIT_DIR}}/references/clean-code.md`): ≤ 3 parameters, ≤ 3 nesting levels, and what lint cannot see — is each parameter object a real domain concept or a bag made to pass the rule? Names, duplication, layers.
 4. **Performance** (`{{KIT_DIR}}/references/performance.md`): N+1, indexes, transaction length, heavy dependencies, useless renders.
-5. **Compliance**: the contract exactly; the task's scope (`{{PYTHON}} .claude/hooks/registry_tool.py check-branch --task <id> --branch <branch>`); language rules (English in code, product text in translation files).
+5. **Compliance**: the contract exactly; the task's scope (`python .claude/hooks/registry_tool.py check-branch --task <id> --branch <branch>`); language rules (English in code, product text in translation files).
 6. **Interface**: Krug's principles (self-explanatory, conventions, hierarchy, obvious clickables, few words) and basic accessibility (labels, contrast, keyboard/focus, touch targets); a usability review exists in `docs/ux/`.
 7. **Tests**: unit tests present and meaningful in the author's scope.
 
-## Spec reviews (compact team only)
+## Spec reviews (small team only)
 
-In a compact team there is no spec-critic: you also review spec drafts and scenario batches, following `{{KIT_DIR}}/templates/agents/spec-critic.md`, and write `docs/reviews/spec/<task-id>.md` (format: `{{KIT_DIR}}/templates/spec-review.md`).
+In a small team there is no spec-critic: you also review spec drafts and scenario batches, following `{{KIT_DIR}}/templates/agents/spec-critic.md`, and write `docs/reviews/spec/<task-id>.md` (format: `{{KIT_DIR}}/templates/spec-review.md`).
 
 ## Output
 

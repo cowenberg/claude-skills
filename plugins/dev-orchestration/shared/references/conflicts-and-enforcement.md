@@ -6,6 +6,7 @@
 - [Worktrees and branches](#worktrees-and-branches)
 - [Hooks](#hooks)
 - [How a hook knows who is writing](#how-a-hook-knows-who-is-writing)
+- [Project boundary](#project-boundary)
 - [What the hooks do not cover](#what-the-hooks-do-not-cover)
 - [Continuous integration](#continuous-integration)
 - [Installing and testing](#installing-and-testing)
@@ -54,7 +55,7 @@ The `policy` object overrides defaults from `registry.py` (`DEFAULT_POLICY`):
 | `role_write_roots` | `reviewer` → `docs/reviews/code/**`; `spec-critic` → `docs/reviews/spec/**` |
 | `readonly_agents` | `reviewer`, `spec-critic` |
 | `agent_memory_paths` | `.claude/agent-memory/{agent}/**`, `.claude/agent-memory-local/{agent}/**`: always writable by that agent (subagent `memory`) |
-| `team` | `full` or `compact`, set by the bootstrap (compact: the reviewer also writes `docs/reviews/spec/**`) |
+| `team` | `full` or `small`, set by the bootstrap (small: the reviewer also writes `docs/reviews/spec/**`) |
 | `readonly_bash_allow` | read-only git commands, `grep`, `head`, `tail`, `wc`, `sort`, `ls`, `cat`, `run_suite.py`, `registry_tool.py` |
 | `model_tiers` | not used by the hooks; documents the tier → alias mapping |
 
@@ -68,7 +69,7 @@ The `policy` object overrides defaults from `registry.py` (`DEFAULT_POLICY`):
 
 ## Hooks
 
-Configured in `.claude/settings.json` ([../templates/hooks/settings.json](../templates/hooks/settings.json)); settings hooks also run inside subagents. Scripts in `.claude/hooks/`, Python 3.10+ standard library only.
+Defined in `.claude/hooks/hooks.json`, wired per machine into `.claude/settings.local.json` by `ensure_hooks.py` (see *Python interpreter* below); settings hooks also run inside subagents. Scripts in `.claude/hooks/`, Python 3.10+ standard library only.
 
 | Event / matcher | Script | Behavior |
 |---|---|---|
@@ -84,7 +85,7 @@ Tools (not hooks), same folder:
 - `registry_tool.py` — `add`, `start <id>`, `status <id> <status>`, `validate`, `can-start <id>`, `render [--check]`, `check-branch`.
 - `run_suite.py <suite>|all` — runs `quality.json` suites; one entry point for local runs, integration and CI.
 
-**Python interpreter.** The bootstrap writes into each hook command an interpreter that works on the machine (`python3` is a Microsoft Store stub on many Windows machines; with `onFailure: block` a wrong name would block every write). Commands in `quality.json` use the `{python}` placeholder, replaced by the interpreter running the hook, so they never depend on naming. If the project is shared across machines with different interpreter names, use the name that works everywhere (often `python` with a virtual environment) and record it as a `tech-` decision.
+**Python interpreter, per machine.** The hook definitions live in `.claude/hooks/hooks.json`. `ensure_hooks.py`, run with whatever Python 3.10+ works on the machine (`python`, `py -3` or `python3`), writes them into `.claude/settings.local.json` — never committed — with the **absolute path of that interpreter**. Each machine therefore gets an interpreter that works there, with no dependency on PATH names (`python3` is a Microsoft Store stub on many Windows machines; with `onFailure: block` a wrong name would block every write). The orchestrator finds a working Python and runs `ensure_hooks.py` at the start of every `/full-team` or `/small-team` session; if it reports a change, Claude Code must be restarted for the hooks to apply. Commands in `quality.json` use the `{python}` placeholder, replaced by the interpreter running the hook.
 - `check_budgets.py` — compares measurements with performance budgets.
 
 ## How a hook knows who is writing
@@ -97,9 +98,18 @@ From the documented hook input:
 
 This is more reliable than `cwd` alone (which changes when the agent `cd`s) and than session ids (unknown when the registry is written).
 
+## Project boundary
+
+All development stays **inside the project**. Nothing outside it is created or modified: no global or user-level installs, no user or system configuration, no environment variables, no other folders or projects.
+
+- `scope_guard.py` blocks any file write outside the project's main checkout and its worktrees, for everyone, the main session included. The only exceptions are the folders Claude Code itself uses for the session (its scratchpad, its project memory).
+- `bash_guard.py` recognizes commands that change things outside the project — global installs (`npm -g`, `pip --user`, `pipx`, `uv tool`), tool configuration for the user account, `git config --global`, `setx` and persistent environment variables, system package managers (`winget`, `choco`, `scoop`, `brew`, `apt`…), `sudo`, the Windows registry. Subagents are blocked; the main session must get the user's explicit approval.
+- Dependencies go in the project: a virtual environment in `.venv/` for Python, local `node_modules/`, project-level configuration files.
+- A missing tool on the machine (a runtime, an SDK) is reported to the user, who installs it; the orchestrator never installs it itself.
+
 ## What the hooks do not cover
 
-- **Writes through the shell** (`echo > file`, scripts, code generators) are not blocked *before* they happen. They are caught right after: `post_bash_scope.py` reports out-of-scope changes to the agent after each shell command; read-only agents get a restricted shell; and every branch passes `registry_tool.py check-branch` before integration and in CI. Files written outside the agent's checkout by the shell are only caught by review.
+- **Writes through the shell** (`echo > file`, scripts, code generators) are not blocked *before* they happen. They are caught right after: `post_bash_scope.py` reports out-of-scope changes to the agent after each shell command; read-only agents get a restricted shell; and every branch passes `registry_tool.py check-branch` before integration and in CI. Files written outside the project by a shell command that the bash guard does not recognize are only caught by review.
 - Role rules that are not about paths (a backend agent making a UX decision) rely on the agent definitions and on review.
 - Project-level hooks run only after the workspace trust dialog is accepted.
 
@@ -115,7 +125,7 @@ Protect the main branch on GitHub (required checks, no direct push) once CI exis
 
 ## Installing and testing
 
-1. `python <plugin>/shared/scripts/bootstrap.py <project> …` (`<plugin>` = the plugin folder given by the skill; started by `/dev-full` or `/dev-compact`) installs the hooks, the settings (merged into an existing file, with a working interpreter) and runs the hook tests.
+1. `python <plugin>/shared/scripts/bootstrap.py <project> …` (`<plugin>` = the plugin folder given by the skill; started by `/full-team` or `/small-team`) installs everything, wires the hooks for this machine and runs the hook tests.
 2. Adapt `quality.json` (`on_write` and `suites`) to the stack; use `{python}` for Python commands.
 3. `<python> .claude/hooks/run_suite.py hooks` after any change to the hooks — all tests must pass.
 4. **Smoke test in real Claude Code** (after installing or updating Claude Code, or when in doubt): `python <plugin>/shared/scripts/smoke_test.py`. It builds a throwaway project, runs `claude -p` with a subagent, and checks that in-scope writes succeed and out-of-scope writes are blocked by the hooks. It needs the `claude` CLI and uses a little of the user's quota (small model, a few cents): ask first. Verified with Claude Code 2.1.332 on Windows: subagent `agent_type`, worktree isolation, branch matching, write blocking and post-shell feedback all work as described here.
@@ -129,6 +139,7 @@ Protect the main branch on GitHub (required checks, no direct push) once CI exis
 | "belongs to the orchestrator" | Expected: the agent must report the needed change. |
 | Writes go through unchecked | Hook not loaded (trust dialog, invalid JSON in settings, wrong interpreter). Run `/hooks` in a terminal session or check the debug log. |
 | Post-write check nags about a missing tool | Install it or remove the check from `quality.json`. |
-| Every write is blocked with a hook error | The interpreter in `.claude/settings.json` does not run (for example the `python3` Store stub on Windows). Re-run the bootstrap's detection: `python <skill>/scripts/bootstrap.py . --skip-tests` keeps files, so fix the `command` by hand to the interpreter it reports. |
+| Every write is blocked with a hook error | The interpreter recorded in `.claude/settings.local.json` no longer runs (Python uninstalled or moved, deleted virtual environment, another machine). Run `ensure_hooks.py` again with a Python that works (`python`, `py -3` or `python3`), then restart Claude Code. |
+| A command outside the project is asked or blocked | Expected (global install, user configuration, environment variable, system package): do it inside the project instead (`.venv`, local `node_modules`, project config), or let the user decide. |
 | An agent has no shell tool (Windows) | On native Windows the shell tool may be `PowerShell` instead of `Bash`: agent `tools` must list both (the templates do). The hooks cover both. |
 | An agent is told to undo files it did not mean to create | Tool output not ignored: add it to `.gitignore`. |

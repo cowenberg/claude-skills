@@ -1,7 +1,9 @@
 # Continuous integration — last line of defense before merging into the main branch.
 # Every quality job calls the same entry point as local runs: .claude/hooks/run_suite.py <suite>.
 # Bootstrap: add the stack setup steps marked STACK SETUP (pick, adapt, delete the others),
-# and check the current major versions of the actions used.
+# Action versions checked on 2026-11-30: checkout, setup-python, setup-node and upload-artifact v7
+# (Node 24 runtime: GitHub-hosted runners are fine; self-hosted runners need a recent runner version),
+# subosito/flutter-action v2. Check again when you adopt the template.
 
 name: CI
 
@@ -23,10 +25,10 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       # The registry is read from the base branch so that a branch cannot widen its own scope.
@@ -44,8 +46,8 @@ jobs:
     name: Hook tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: git config --global user.email ci@example.com && git config --global user.name CI
@@ -59,8 +61,8 @@ jobs:
       matrix:
         suite: [lint, unit, acceptance, differential, perf]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -68,7 +70,7 @@ jobs:
       # Python:
       # - run: pip install -r requirements-dev.txt
       # Node / TypeScript:
-      # - uses: actions/setup-node@v4
+      # - uses: actions/setup-node@v7
       #   with: { node-version: "22", cache: npm }
       # - run: npm ci
       # - run: npx playwright install --with-deps   # web end-to-end only
@@ -83,7 +85,7 @@ jobs:
         run: python .claude/hooks/run_suite.py ${{ matrix.suite }}
       - name: Keep performance measurements
         if: matrix.suite == 'perf' && always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: perf-measurements
           path: perf/measurements.json

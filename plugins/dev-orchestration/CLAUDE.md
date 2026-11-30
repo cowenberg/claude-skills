@@ -1,10 +1,10 @@
 # Plugin "dev-orchestration"
 
-Generic skill: organizes software development as a team of specialized subagents coordinated by the main session, with quality rules enforced by hooks and CI. **Status: work in progress (0.x).**
+Generic skill (Windows only for now; Linux and macOS untested): organizes software development as a team of specialized subagents coordinated by the main session, with quality rules enforced by hooks and CI. **Status: work in progress (0.x).**
 
 ## Structure
 - `.claude-plugin/plugin.json`: plugin manifest (listed in the `claude-skills` marketplace at the repository root).
-- `skills/dev-full/SKILL.md`, `skills/dev-compact/SKILL.md`: the two manual commands (`disable-model-invocation: true`); short indexes with the two procedures for their team, linking to `shared/` through `${CLAUDE_PLUGIN_ROOT}`. Keep both in sync: they differ only by team.
+- `skills/full-team/SKILL.md`, `skills/small-team/SKILL.md`: the two manual commands (`disable-model-invocation: true`); short indexes with the two procedures for their team, linking to `shared/` through `${CLAUDE_PLUGIN_ROOT}`. Keep both in sync: they differ only by team.
 - `shared/references/`: roles, workflow, conflicts and enforcement, clean code, testing, performance, documentation (loaded only when needed).
 - `shared/scripts/`: `bootstrap.py` (installs the organization in a project, including a copy of the references in `.claude/dev-orchestration/`), `smoke_test.py` (hooks end to end in real Claude Code), `invocation_test.py` (the commands load their skill, nothing triggers automatically), and their tests.
 - `shared/templates/`: agent definitions, docs templates, registry, hooks and their tests, CI workflow, lint configs. `templates/README.md` maps each template to its destination in a project.

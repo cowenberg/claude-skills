@@ -22,7 +22,8 @@ This project uses the dev-orchestration skill: the main session is the orchestra
 
 - Spec: `docs/spec/README.md` (index) — the written spec and `docs/decisions/` are the memory of the project.
 - Tasks: `docs/agents/assignments.json` (view: `assignments.md`).
-- Checks: `{{PYTHON}} .claude/hooks/run_suite.py all` must be green on the main branch.
+- Checks: `python .claude/hooks/run_suite.py all` must be green on the main branch (`python`, `py -3` or `python3`: whichever works on the machine; hooks are wired per machine by `.claude/hooks/ensure_hooks.py`).
+- Boundary: all work stays inside this project. Nothing outside it is created or changed: no global installs, no user or system configuration, no other folders.
 
 ## Language
 

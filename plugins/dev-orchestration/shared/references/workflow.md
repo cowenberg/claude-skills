@@ -3,6 +3,7 @@
 ## Contents
 - [Circuits](#circuits)
 - [Contract and schema](#contract-and-schema)
+- [Splitting a feature into tasks](#splitting-a-feature-into-tasks)
 - [Launching an agent](#launching-an-agent)
 - [Integration](#integration)
 - [Risks first](#risks-first)
@@ -43,6 +44,27 @@ One agent, light model → quick review → lint and full suite. **Never without
 - The API contract and the data schema change **only in a contract task, one at a time.**
 - An agent that discovers mid-task that the contract must change **stops and reports it**. The orchestrator opens a new contract task and warns the agents concerned.
 - A frozen contract is committed on the main branch before the tasks that depend on it start.
+
+## Splitting a feature into tasks
+
+Every feature is cut into **small, easy tasks**, run **in parallel whenever possible**. Small tasks are easier to brief, cheaper to run, faster to review, and fail less often.
+
+**A good task:**
+- one agent, one clear outcome, finishable in one agent run (a few files, roughly what a person would do in an hour or two);
+- verifiable on its own: named scenarios turning green, or unit tests, plus lint;
+- a narrow, explicit set of write paths (a module, a screen, a feature file), never a whole layer;
+- a self-contained brief: the agent needs nothing from the conversation.
+
+**How to cut:**
+1. **Contract first.** When front and back meet, a small contract task comes first (API, schema, messages). Once it is frozen, each side can work in parallel against it.
+2. **Vertical slices.** Split by user-visible behavior (one scenario or a few related ones), not by technical layer, so each task delivers something testable.
+3. **Disjoint paths.** Give parallel tasks write paths that do not overlap (different modules, screens, feature files). Shared files (routing tables, dependency manifests, translation files) are a separate small task, or handled by the orchestrator at integration.
+4. **Explicit dependencies.** Record them in `depends_on`. Tasks without pending dependencies and with disjoint paths form a **wave** that runs at the same time.
+5. **bdd in parallel.** Scenarios for the next slice can be written while the current slice is implemented.
+
+**Running the waves:** `registry_tool.py ready` lists the planned tasks that can start now together (dependencies done, no overlap with running tasks or with each other). Start them all (`start <id>` for each, one commit), launch the agents in parallel (several Agent calls in one message, each in its own worktree), then integrate them one by one as they are approved, and run `ready` again.
+
+**When not to parallelize:** tasks that touch the same files, a slice whose design is still uncertain (do a spike first), or when integration would cost more than it saves. Several tasks for the same agent type run in parallel without problem: each has its own branch and worktree.
 
 ## Launching an agent
 

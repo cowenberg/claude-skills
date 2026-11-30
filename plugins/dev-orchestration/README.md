@@ -1,6 +1,6 @@
 # dev-orchestration
 
-> **Work in progress (0.x).** The hooks are unit-tested and verified end to end in real Claude Code (smoke test: subagents in worktrees, write blocking, post-shell checks), but the organization has not yet been used on a real project. Expect changes before 1.0.
+> **Work in progress (0.x). Windows only for now:** tested on Windows with Claude Code 2.1.332; **not tested on Linux or macOS**. The hooks are unit-tested and verified end to end in real Claude Code (subagents in worktrees, write blocking, post-shell checks, project boundary), but the organization has not yet been used on a real project. Expect changes before 1.0.
 
 Claude Code plugin: organizes any software project, on any stack, as a **team of specialized subagents coordinated by the main session** (the orchestrator), with common quality rules enforced by hooks and CI.
 
@@ -10,10 +10,14 @@ The plugin never starts on its own. Type one of its two commands, followed by a 
 
 | Command | Team |
 |---|---|
-| `/dev-full …` | orchestrator + spec-critic, bdd, reviewer, backend agents per module, frontend agents per surface |
-| `/dev-compact …` | orchestrator + developer, bdd, reviewer (the reviewer also reviews the spec): same rules, much lower token cost, for small projects and tight deadlines |
+| `/full-team …` | orchestrator + spec-critic, bdd, reviewer, backend agents per module, frontend agents per surface |
+| `/small-team …` | orchestrator + developer, bdd, reviewer (the reviewer also reviews the spec): same rules, much lower token cost, for small projects and tight deadlines |
 
-In a new folder, the command sets the project up (one script installs everything); in a project that already uses it, it handles the request. Once typed, it stays active for the rest of the session. The namespaced forms `/dev-orchestration:dev-full` and `/dev-orchestration:dev-compact` also work.
+In a new folder, the command sets the project up (one script installs everything); in a project that already uses it, it handles the request. Once typed, it stays active for the rest of the session. The namespaced forms `/dev-orchestration:full-team` and `/dev-orchestration:small-team` also work.
+
+At the start of every session the orchestrator finds the Python that works on the machine (`python`, `py -3` or `python3`) and wires the hooks for that machine. All development stays **inside the project folder**: nothing outside it is installed or modified, and the hooks enforce it.
+
+Features are split into small, easy tasks with disjoint files, started in parallel waves (`registry_tool.py ready`).
 
 ## What it sets up
 
@@ -42,14 +46,15 @@ Everything the skill writes in a project is in English; the orchestrator speaks 
 /plugin install dev-orchestration@claude-skills
 ```
 
-Then type `/dev-full` or `/dev-compact` followed by your project description or request.
+Then type `/full-team` or `/small-team` followed by your project description or request.
 
 The plugin relies on Claude Code (subagents, hooks, worktrees, `${CLAUDE_PLUGIN_ROOT}`): it is not meant for claude.ai skill uploads.
 
 ## Requirements
 
 - Claude Code with subagents, `isolation: worktree` and hooks (a recent version for `"onFailure": "block"` in hook settings).
-- Python 3.10+ for the hooks, git.
+- Windows (Linux and macOS untested).
+- Python 3.10+ (any of `python`, `py -3`, `python3`), git.
 
 ## License
 

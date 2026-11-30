@@ -12,7 +12,7 @@ from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 SKILLS_DIR = PLUGIN_ROOT / "skills"
-EXPECTED_SKILLS = {"dev-full", "dev-compact"}
+EXPECTED_SKILLS = {"full-team", "small-team"}
 DESCRIPTION_LIMIT = 1536
 PLUGIN_LINK = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^)`\"\s#]+)(?:#([a-z0-9-]+))?")
 
@@ -44,7 +44,7 @@ class SkillFilesTest(unittest.TestCase):
             self.assertIn(f"/{name}", meta.get("description", ""), name)
 
     def test_each_skill_installs_its_own_team(self) -> None:
-        team = {"dev-full": "--team full", "dev-compact": "--team compact"}
+        team = {"full-team": "--team full", "small-team": "--team small"}
         for name, text in self.skills().items():
             self.assertIn(team[name], text, name)
             self.assertIn("$ARGUMENTS", text, name)
@@ -56,6 +56,12 @@ class SkillFilesTest(unittest.TestCase):
                 self.assertTrue(target.exists(), f"{name}: {rel_path}")
                 if anchor:
                     self.assertIn(anchor, anchors(target.read_text(encoding="utf-8")), f"{name}: {rel_path}#{anchor}")
+
+    def test_windows_only_notice_and_boundary(self) -> None:
+        for name, text in self.skills().items():
+            self.assertIn("Windows only", text, name)
+            self.assertIn("Project boundary", text, name)
+            self.assertIn("ensure_hooks.py", text, name)
 
     def test_skills_stay_short(self) -> None:
         for name, text in self.skills().items():

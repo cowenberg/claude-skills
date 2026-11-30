@@ -2,8 +2,10 @@
 """PreToolUse hook for Write, Edit, MultiEdit and NotebookEdit.
 
 Blocks any file write outside the scope of the current task:
+- anyone: never outside the project (main checkout, its worktrees, and the folders
+  Claude Code uses for the session: scratchpad and project memory);
 - main session (no agent_type in the hook input) = the orchestrator: may write
-  anywhere except scenarios and acceptance/differential tests;
+  anywhere in the project except scenarios and acceptance/differential tests;
 - subagent (agent_type present): needs an active task in the registry for this
   agent and checkout; the file must be inside the task's write paths, outside
   the orchestrator's files, and inside the role's own roots if it has any.
@@ -27,6 +29,7 @@ STOP_HINT = "Stop and report the needed change to the orchestrator; do not work 
 class WriteRequest:
     agent: str | None
     file_path: Path
+    session_roots: tuple[Path, ...] = ()
 
 
 def parse_request(event: dict) -> WriteRequest | None:
@@ -37,7 +40,7 @@ def parse_request(event: dict) -> WriteRequest | None:
     path = Path(raw)
     if not path.is_absolute():
         path = Path(event.get("cwd") or ".") / path
-    return WriteRequest(event.get("agent_type") or None, path)
+    return WriteRequest(event.get("agent_type") or None, path, reg.session_roots(event))
 
 
 def evaluate_orchestrator(request: WriteRequest, registry: dict | None) -> str | None:
@@ -73,6 +76,11 @@ def evaluate_agent(request: WriteRequest, registry: dict | None) -> str | None:
 
 def evaluate(request: WriteRequest, registry: dict | None) -> str | None:
     """Reason to block the write, or None to allow it."""
+    if not reg.inside_project(request.file_path, request.session_roots):
+        return (
+            f"'{request.file_path}' is outside the project ({reg.project_dir()}). Development stays inside the "
+            "project: nothing outside it is created or modified (user folders, global configuration, other projects)."
+        )
     if request.agent is None:
         return evaluate_orchestrator(request, registry)
     return evaluate_agent(request, registry)

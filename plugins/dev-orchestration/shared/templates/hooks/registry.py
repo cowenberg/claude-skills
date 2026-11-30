@@ -237,6 +237,31 @@ def same_path(first: Path, second: Path) -> bool:
     return os.path.normcase(str(Path(first).resolve())) == os.path.normcase(str(Path(second).resolve()))
 
 
+def same_repository(first: Path, second: Path) -> bool:
+    """True when both checkouts share one git repository (main checkout and its worktrees)."""
+    common = [run_git(path, "rev-parse", "--path-format=absolute", "--git-common-dir") for path in (first, second)]
+    return all(common) and same_path(Path(common[0]), Path(common[1]))
+
+
+def inside_project(path: Path, extra_roots: tuple[Path, ...] = ()) -> bool:
+    """True when path is in the project's main checkout, one of its worktrees, or an extra allowed root
+    (the session scratchpad, Claude Code's memory folder for this project)."""
+    if any(relative_posix(path, root) is not None for root in (project_dir(), *extra_roots)):
+        return True
+    checkout = locate_checkout(path)
+    return checkout is not None and same_repository(checkout.root, project_dir())
+
+
+def session_roots(event: dict) -> tuple[Path, ...]:
+    """Folders outside the project that Claude Code itself uses for this session."""
+    roots = []
+    if event.get("scratchpad_dir"):
+        roots.append(Path(event["scratchpad_dir"]))
+    if event.get("transcript_path"):
+        roots.append(Path(event["transcript_path"]).parent / "memory")
+    return tuple(roots)
+
+
 def _worktree_matches(task: dict, checkout: Checkout) -> bool:
     worktree = task.get("worktree")
     if not worktree:

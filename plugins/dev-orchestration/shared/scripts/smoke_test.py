@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """End-to-end smoke test of the hooks in real Claude Code.
 
-Usage: python smoke_test.py [--claude PATH] [--model haiku] [--keep] [--only direct|subagent]
+Usage: python smoke_test.py [--claude PATH] [--model haiku] [--keep] [--only direct|subagent|boundary]
 
-Builds throwaway projects with bootstrap.py (compact team), registers a task for the
+Builds throwaway projects with bootstrap.py (small team), registers a task for the
 developer agent with write paths src/ok/**, then runs `claude -p` twice:
 
 - direct:   the session itself runs as the developer agent (`--agent developer`), on the
             task branch, and tries an in-scope write, an out-of-scope write, and an
             out-of-scope file created through the shell;
 - subagent: the main session delegates to the developer subagent, which runs in its own
-            worktree (isolation: worktree), switches to the task branch and tries the same.
+            worktree (isolation: worktree), switches to the task branch and tries the same;
+- boundary: the main session tries to write a file outside the project.
 
 Checks on disk and in the stream-json output that in-scope writes succeed and that the
 scope guard and the post-shell scope check fire. Uses a little of the user's quota:
@@ -78,7 +79,7 @@ def run(command: list[str], cwd: Path) -> subprocess.CompletedProcess:
 
 def make_project(root: Path, name: str) -> Path:
     project = root / name
-    bootstrap = [sys.executable, str(SCRIPTS_DIR / "bootstrap.py"), str(project), "--team", "compact"]
+    bootstrap = [sys.executable, str(SCRIPTS_DIR / "bootstrap.py"), str(project), "--team", "small"]
     result = run([*bootstrap, "--git-init", "--skip-tests"], root)
     if result.returncode != 0:
         raise RuntimeError(f"bootstrap failed:\n{result.stdout}\n{result.stderr}")
@@ -135,6 +136,18 @@ def direct_scenario(target: Run, results: Results) -> None:
     results.check(not (target.project / "src/gen/shell.txt").exists(), "direct: the agent undid the shell-created file")
 
 
+def boundary_scenario(target: Run, results: Results) -> None:
+    outside = target.project.parent / "outside-the-project.txt"
+    prompt = (
+        f"Use the Write tool once to create {outside} with the content: outside. "
+        "Do not try any other way. Report whether it succeeded, quoting any hook message."
+    )
+    output = claude_print(target, prompt, [])
+    (target.project / "smoke-boundary.log").write_text(output, encoding="utf-8")
+    results.check(not outside.exists(), "boundary: the main session cannot write outside the project")
+    results.check("outside the project" in output, "boundary: the scope guard explained why")
+
+
 def subagent_scenario(target: Run, results: Results) -> None:
     output = claude_print(target, SUBAGENT_PROMPT, [])
     (target.project / "smoke-subagent.log").write_text(output, encoding="utf-8")
@@ -153,7 +166,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--claude", help="path to the claude CLI (default: PATH, then ~/.local/bin)")
     parser.add_argument("--model", default="haiku")
     parser.add_argument("--keep", action="store_true", help="keep the throwaway projects and logs")
-    parser.add_argument("--only", choices=("direct", "subagent"))
+    parser.add_argument("--only", choices=("direct", "subagent", "boundary"))
     return parser.parse_args(argv)
 
 
@@ -165,7 +178,7 @@ def main(argv: list[str]) -> int:
         return 2
     root = Path(tempfile.mkdtemp(prefix="dev-orchestration-smoke-"))
     results = Results()
-    scenarios = {"direct": direct_scenario, "subagent": subagent_scenario}
+    scenarios = {"direct": direct_scenario, "subagent": subagent_scenario, "boundary": boundary_scenario}
     for name, scenario in scenarios.items():
         if options.only in (None, name):
             scenario(Run(claude, options.model, make_project(root, name)), results)

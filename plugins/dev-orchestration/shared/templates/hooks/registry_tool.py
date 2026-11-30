@@ -11,6 +11,8 @@ Commands that change the registry (they validate, save and re-render the view):
 Read-only commands:
   validate                       check fields, statuses and path overlaps between reserving tasks
   can-start TASK_ID              check TASK_ID overlaps no reserving task (run before starting it)
+  ready                          planned tasks that can start now, together, in parallel: dependencies
+                                 done, no path overlap with reserving tasks nor with each other
   render [--check]               write docs/agents/assignments.md from the JSON (--check: fail if stale)
   check-branch [--task ID]       check every file changed on a branch is inside its task's scope
                [--branch REF] [--base REF]
@@ -80,6 +82,31 @@ def validate(registry: dict) -> list[str]:
     for index, task in enumerate(active):
         problems += overlap_problems(task, active[index + 1 :])
     return problems
+
+
+def dependencies_done(task: dict, tasks: list[dict]) -> bool:
+    done = {t.get("id") for t in tasks if t.get("status") == "done"}
+    return all(dependency in done for dependency in task.get("depends_on") or [])
+
+
+def ready(registry: dict) -> list[str]:
+    """Print the largest greedy batch of planned tasks that can start in parallel right now."""
+    tasks = registry["tasks"]
+    taken = reserving(tasks)
+    batch: list[dict] = []
+    waiting: list[str] = []
+    for task in (t for t in tasks if t.get("status") == "planned"):
+        if not dependencies_done(task, tasks):
+            waiting.append(f"{task.get('id')} (waits for {', '.join(task.get('depends_on') or [])})")
+        elif overlap_problems(task, taken + batch):
+            waiting.append(f"{task.get('id')} (paths overlap a running or selected task)")
+        else:
+            batch.append(task)
+    for task in batch:
+        print(f"[registry] ready: {task.get('id')} — {task.get('title')} ({task.get('agent')})")
+    for line in waiting:
+        print(f"[registry] not yet: {line}")
+    return []
 
 
 def can_start(registry: dict, task_id: str) -> list[str]:
@@ -257,6 +284,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     status.add_argument("--report", help="report path to link to the task")
     start = commands.add_parser("can-start")
     start.add_argument("task_id")
+    commands.add_parser("ready")
     render_parser = commands.add_parser("render")
     render_parser.add_argument("--check", action="store_true")
     branch = commands.add_parser("check-branch")
@@ -274,6 +302,7 @@ def dispatch(registry: dict, args: argparse.Namespace) -> list[str]:
         "start": lambda: start_task(registry, args),
         "status": lambda: set_status(registry, args),
         "can-start": lambda: can_start(registry, args.task_id),
+        "ready": lambda: ready(registry),
         "render": lambda: render(registry, args.check),
         "check-branch": lambda: check_branch(registry, args),
     }
