@@ -14,6 +14,7 @@ Current plugins, all work in progress: `bambu-3mf-projet`, `purchase-links-eu`, 
 - All repository content is written in English: documentation, descriptions, manifests, skills, script messages and comments, commit messages. This applies even when the conversation with Claude is in another language.
 - Never commit personal data (name, email, account IDs, IP addresses, keys, serial numbers).
 - Commit with the GitHub identity `cowenberg` and its noreply address, never the personal email.
+- Every file added must have a purpose: used by a plugin (skill, script, template, manifest), by its tests, or by the documentation. Anything else is removed, not committed: tool output (`result.json`, `.gcode`, `__pycache__`…), scratch and test files, zips, backups, leftover folders. This applies to the repository and to the working folders around it (main checkout, worktrees). A tracked file that has lost its purpose is removed too. A file left by another session that may still be in use: ask the user before removing it.
 
 ## Working on the repository (branches and worktrees)
 Several Claude sessions may work on this repository at the same time, one per plugin. To keep them apart:
