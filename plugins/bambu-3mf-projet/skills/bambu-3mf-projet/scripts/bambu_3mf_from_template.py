@@ -1,14 +1,28 @@
 #!/usr/bin/env python3
-"""Build a Bambu Studio project (.3mf) from a template project and an STL.
+"""Build ready-to-print Bambu Studio projects (.3mf) from a template project and STL files.
 
-Usage:
-  python bambu_3mf_from_template.py PART.stl OUTPUT.3mf --name NAME [--extruder 3] [--set key=value ...]
-  python bambu_3mf_from_template.py --audit TEMPLATE.3mf   (looks for personal data, writes nothing)
+Commands:
+  build OUTPUT.3mf --stl PART.stl --name NAME [--copies N] [--extruder E] [--set key=value ...]
+  build OUTPUT.3mf --parts PARTS.json [--set key=value ...]
+      Build a project. Checks the meshes, lays the parts out on the plate, adds a thumbnail and,
+      when Bambu Studio is installed, slices the result to confirm it is accepted (--no-check to skip).
+  check PROJECT.3mf
+      Slice a project with Bambu Studio (command line) and report time, filament and errors.
+  audit PROJECT.3mf
+      Look for personal data (account ID, printer address, API key, IP, email). Writes nothing.
+  make-template PROJECT.3mf TEMPLATE.3mf
+      Turn a project saved by Bambu Studio into a clean template: parts, thumbnails, slicing
+      results, attachments and personal data removed; printer, filaments and settings kept.
+
+PARTS.json:
+  {"settings": {"layer_height": "0.2"},                      # optional, whole project
+   "parts": [{"stl": "a.stl", "name": "A", "copies": 1,      # stl is relative to the JSON file
+              "extruder": 1, "settings": {"wall_loops": "3"}}]}  # settings: this part only
 
 Without --template, the template project is ../modele_A1.3mf (next to SKILL.md).
 Python 3 only, no dependencies.
 """
-import argparse, json, os, re, struct, sys, uuid, zipfile
+import argparse, hashlib, json, math, os, re, shutil, struct, subprocess, sys, tempfile, uuid, zipfile, zlib
 from xml.sax.saxutils import escape
 
 DEFAULT_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "modele_A1.3mf")
@@ -17,10 +31,33 @@ DEFAULT_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.p
 MODEL_META = ["Designer", "DesignerUserId", "DesignerCover", "CreationDate", "ModificationDate"]
 SETTINGS_KEYS = ["print_host", "print_host_webui", "printhost_apikey", "printhost_user",
                  "printhost_password", "printhost_cafile", "printhost_port"]
+# Settings that belong to the printer or the filaments, never to a single part.
+NOT_PER_PART = ("filament_", "printer_", "machine_", "nozzle_", "extruder_", "bed_", "printable_",
+                "different_settings_to_system", "inherits", "version", "name", "from")
+DEFAULT_FILAMENT_SEQUENCE = b'{"plate_1":{"nozzle_sequence":[],"optimal_assignment":[],"sequence":[]}}'
+OVERHANG_COS = math.cos(math.radians(45))  # faces steeper than 45 degrees from vertical, facing down
+
+
+def fail(msg, code=1):
+    print(f"ERROR: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+# ---------------------------------------------------------------- reading files
+
+def read_zip(path):
+    try:
+        z = zipfile.ZipFile(path)
+    except (OSError, zipfile.BadZipFile) as e:
+        fail(f"cannot read {path}: {e}")
+    return {n: z.read(n) for n in z.namelist()}
 
 
 def read_stl(path):
-    data = open(path, "rb").read()
+    try:
+        data = open(path, "rb").read()
+    except OSError as e:
+        fail(f"cannot read {path}: {e}")
     tris = []
     if len(data) >= 84 and 84 + 50 * struct.unpack("<I", data[80:84])[0] == len(data):
         n = struct.unpack("<I", data[80:84])[0]
@@ -31,10 +68,10 @@ def read_stl(path):
         pts = [tuple(map(float, l.split()[1:4])) for l in data.decode("utf-8", "replace").splitlines()
                if l.strip().startswith("vertex")]
         if len(pts) % 3:
-            raise SystemExit(f"unreadable ASCII STL: {path}")
+            fail(f"unreadable ASCII STL: {path}")
         tris = [tuple(pts[i:i + 3]) for i in range(0, len(pts), 3)]
     if not tris:
-        raise SystemExit(f"empty STL: {path}")
+        fail(f"empty STL: {path}")
     index, verts, faces = {}, [], []
     for tri in tris:
         ids = []
@@ -49,6 +86,8 @@ def read_stl(path):
     return verts, faces
 
 
+# ---------------------------------------------------------------- mesh checks
+
 def mesh_defects(faces):
     """Unpaired edges (holes) and edges shared by more than 2 faces."""
     count = {}
@@ -56,10 +95,114 @@ def mesh_defects(faces):
         for e in ((a, b), (b, c), (c, a)):
             k = (min(e), max(e))
             count[k] = count.get(k, 0) + 1
-    open_edges = sum(1 for n in count.values() if n == 1)
-    nonmanifold = sum(1 for n in count.values() if n > 2)
-    return open_edges, nonmanifold
+    return sum(1 for n in count.values() if n == 1), sum(1 for n in count.values() if n > 2)
 
+
+def face_normal_area(verts, f):
+    a, b, c = verts[f[0]], verts[f[1]], verts[f[2]]
+    u = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    v = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
+    n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    length = math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2)
+    if length == 0:
+        return (0.0, 0.0, 0.0), 0.0
+    return (n[0] / length, n[1] / length, n[2] / length), length / 2
+
+
+def printability(verts, faces, size, supports_on):
+    """Warnings about the part as it sits on the plate (z = 0 is its lowest point)."""
+    warnings = []
+    zmin = min(v[2] for v in verts)
+    volume = sum(verts[a][0] * (verts[b][1] * verts[c][2] - verts[b][2] * verts[c][1])
+                 - verts[a][1] * (verts[b][0] * verts[c][2] - verts[b][2] * verts[c][0])
+                 + verts[a][2] * (verts[b][0] * verts[c][1] - verts[b][1] * verts[c][0])
+                 for a, b, c in faces) / 6
+    contact = overhang = 0.0
+    for f in faces:
+        n, area = face_normal_area(verts, f)
+        if volume < 0:
+            n = (-n[0], -n[1], -n[2])
+        low = min(verts[i][2] for i in f) - zmin
+        high = max(verts[i][2] for i in f) - zmin
+        if n[2] < -0.999 and high < 0.01:
+            contact += area
+        elif n[2] < -OVERHANG_COS and low > 0.05:
+            overhang += area
+    if volume < 0:
+        warnings.append("normals point inwards (inverted mesh): fix the export")
+    if max(size) < 2:
+        warnings.append(f"part is only {max(size):.3f} mm across: check the export units (cm, m or inches?)")
+    if contact < 25:
+        warnings.append(f"only {contact:.1f} mm2 touch the plate: the part may come loose; "
+                        "put a large flat face down or add a brim")
+    elif size[2] > 4 * math.sqrt(contact):
+        warnings.append(f"tall part ({size[2]:.1f} mm) on a small base ({contact:.0f} mm2): "
+                        "risk of tipping over; reorient it or add a brim")
+    if overhang > 5:
+        hint = "" if supports_on else "supports are off: "
+        warnings.append(f"{overhang:.0f} mm2 of overhangs steeper than 45 degrees: {hint}reorient the part, "
+                        "enable supports (enable_support=1) or make sure they are short bridges")
+    return warnings
+
+
+# ---------------------------------------------------------------- settings
+
+def classify(value):
+    if isinstance(value, list):
+        value = value[0] if value else ""
+    if re.fullmatch(r"-?\d+", value):
+        return "integer"
+    if re.fullmatch(r"-?\d+(\.\d+)?%", value):
+        return "percent"
+    if re.fullmatch(r"-?\d*\.\d+(e-?\d+)?|-?\d+e-?\d+", value):
+        return "number"
+    return "text"
+
+
+def check_value(key, current, new):
+    """Error message when `new` does not have the type of the template's current value."""
+    kind = classify(current)
+    if kind == "integer" and not re.fullmatch(r"-?\d+", new):
+        return f"{key} expects a whole number (template value: {current if isinstance(current, str) else current[0]}), got {new!r}"
+    if kind == "number" and not re.fullmatch(r"-?\d+(\.\d+)?", new):
+        return f"{key} expects a number, got {new!r}"
+    if kind == "percent" and not re.fullmatch(r"-?\d+(\.\d+)?%?", new):
+        return f"{key} expects a percentage such as 40% (or a value in mm), got {new!r}"
+    return None
+
+
+def apply_settings(ps, settings, per_part=False, where="--set"):
+    for k, val in settings.items():
+        val = str(val)
+        if k not in ps:
+            fail(f"{where}: unknown parameter in the template: {k}")
+        if per_part and (k.startswith(NOT_PER_PART) or k in NOT_PER_PART):
+            fail(f"{where}: {k} is a printer or filament setting; it can only be set for the whole project")
+        err = check_value(k, ps[k], val)
+        if err:
+            fail(f"{where}: {err}")
+        if not per_part:
+            ps[k] = [val] * len(ps[k]) if isinstance(ps[k], list) else val
+
+
+def parse_set(items):
+    out = {}
+    for kv in items:
+        if "=" not in kv:
+            fail(f"--set expects key=value: {kv}")
+        k, v = kv.split("=", 1)
+        out[k.strip()] = v.strip()
+    return out
+
+
+def bed_geometry(ps):
+    pts = [tuple(map(float, p.split("x"))) for p in ps.get("printable_area", ["0x0", "256x256"])]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    height = float(ps.get("printable_height", "256"))
+    return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys), height
+
+
+# ---------------------------------------------------------------- personal data
 
 def sub_meta(text, name, value):
     """Replace <metadata name="name">...</metadata>; return (text, old value)."""
@@ -83,7 +226,7 @@ def audit(files):
         if ps.get(k) not in (None, "", [], [""]):
             found.append((k, str(ps[k])))
     for n, data in files.items():
-        if n.endswith((".config", ".model", ".xml", ".json")):
+        if n.endswith((".config", ".model", ".xml", ".json", ".rels")):
             t = data.decode("utf-8", "replace")
             for m in re.findall(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', t):
                 if not re.fullmatch(r'0?\d\.\d\d\.\d\d\.\d\d', m):  # Bambu Studio version numbers
@@ -92,137 +235,532 @@ def audit(files):
                 found.append((n, "email? " + m))
             for m in re.findall(r'"(?:dev_id|serial|sn|access_code)"\s*[:=]\s*"([^"]+)"', t, re.I):
                 found.append((n, "printer identifier? " + m))
+    for n in files:
+        if n.startswith("Auxiliaries/"):
+            found.append((n, "attached file"))
     return found
 
 
-def bed_geometry(ps):
-    pts = [tuple(map(float, p.split("x"))) for p in ps.get("printable_area", ["0x0", "256x256"])]
-    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    height = float(ps.get("printable_height", "256"))
-    return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys), height
-
-
-def main():
-    ap = argparse.ArgumentParser(description="Bambu Studio project (.3mf) from a template and an STL.")
-    ap.add_argument("stl", nargs="?")
-    ap.add_argument("out", nargs="?")
-    ap.add_argument("--template", default=DEFAULT_TEMPLATE, help="template .3mf project (default: modele_A1.3mf)")
-    ap.add_argument("--audit", metavar="TEMPLATE.3mf", help="look for personal data in a .3mf and stop")
-    ap.add_argument("--name")
-    ap.add_argument("--extruder", type=int, help="AMS slot (1 to N)")
-    ap.add_argument("--set", action="append", default=[], metavar="key=value")
-    a = ap.parse_args()
-
-    if a.audit:
-        found = audit({n: zipfile.ZipFile(a.audit).read(n) for n in zipfile.ZipFile(a.audit).namelist()})
-        for k, v in found:
-            print(f"PERSONAL DATA? {k} = {v}")
-        print("no personal data found" if not found else f"{len(found)} item(s) to check")
-        sys.exit(1 if found else 0)
-    if not (a.stl and a.out and a.name):
-        ap.error("PART.stl, OUTPUT.3mf and --name are required (or --audit TEMPLATE.3mf)")
-
-    zin = zipfile.ZipFile(a.template)
-    files = {n: zin.read(n) for n in zin.namelist()}
-    ps = json.loads(files["Metadata/project_settings.config"])
-    bx, by, bw, bd, bh = bed_geometry(ps)
-
-    verts, faces = read_stl(a.stl)
-    lo = [min(v[i] for v in verts) for i in range(3)]
-    hi = [max(v[i] for v in verts) for i in range(3)]
-    size = [hi[i] - lo[i] for i in range(3)]
-    if size[0] > bw or size[1] > bd or size[2] > bh:
-        raise SystemExit(f"part too large: {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm "
-                         f"for a build volume of {bw:g} x {bd:g} x {bh:g} mm")
-    c = [(lo[i] + hi[i]) / 2 for i in range(3)]
-    tz = f"{size[2] / 2:.6g}"
-    open_edges, nonmanifold = mesh_defects(faces)
-
-    n_filaments = len(ps.get("filament_settings_id", [])) or 1
-    if a.extruder is not None and not 1 <= a.extruder <= n_filaments:
-        raise SystemExit(f"--extruder must be between 1 and {n_filaments}")
-
-    name_text, name_attr = escape(a.name), escape(a.name, {'"': "&quot;"})
-
-    # Part
-    obj = files["3D/Objects/object_1.model"].decode()
-    head = obj[:obj.index("<vertices>")]
-    new_uuid = f"00010000-{uuid.uuid4().hex[8:12]}-4c03-9d28-{uuid.uuid4().hex[:12]}"
-    head = re.sub(r'p:UUID="[^"]+"', lambda m: f'p:UUID="{new_uuid}"', head, count=1)
-    vx = "\n".join(f'     <vertex x="{x - c[0]:.6g}" y="{y - c[1]:.6g}" z="{z - c[2]:.6g}"/>' for x, y, z in verts)
-    tx = "\n".join(f'     <triangle v1="{i}" v2="{j}" v3="{k}"/>' for i, j, k in faces)
-    files["3D/Objects/object_1.model"] = (head + f"<vertices>\n{vx}\n    </vertices>\n    <triangles>\n{tx}\n"
-                                          "    </triangles>\n   </mesh>\n  </object>\n </resources>\n <build/>\n</model>\n").encode()
-
-    # Model: title, placement, personal data
+def clear_personal(ps):
     cleared = []
-    model = files["3D/3dmodel.model"].decode()
-    model, _ = sub_meta(model, "Title", name_text)
-    for meta in MODEL_META:
-        model, old = sub_meta(model, meta, "")
-        if old.strip():
-            cleared.append(meta)
-    place = f"1 0 0 0 1 0 0 0 1 {bx:g} {by:g} {tz}"
-    model = re.sub(r'(<item objectid="\d+"[^>]*transform=")[^"]+(")', lambda m: m.group(1) + place + m.group(2), model)
-    files["3D/3dmodel.model"] = model.encode()
-
-    # Object settings
-    ms = files["Metadata/model_settings.config"].decode()
-    ms = re.sub(r'(<metadata key="name" value=")[^"]*(")', lambda m: m.group(1) + name_attr + m.group(2), ms)
-    ms = re.sub(r'face_count="\d+"', f'face_count="{len(faces)}"', ms)
-    ms = re.sub(r'(<metadata key="source_file" value=")[^"]*(")', lambda m: m.group(1) + name_attr + ".stl" + m.group(2), ms)
-    ms = re.sub(r'(<metadata key="source_offset_z" value=")[^"]*(")', lambda m: m.group(1) + tz + m.group(2), ms)
-    ms = re.sub(r'(transform="1 0 0 0 1 0 0 0 1 )[\d.\-]+ [\d.\-]+ [\d.\-]+(" offset)',
-                lambda m: m.group(1) + f"{bx:g} {by:g} {tz}" + m.group(2), ms)
-    ms = re.sub(r'\s*<metadata key="(thumbnail_file|thumbnail_no_light_file|top_file|pick_file)" value="[^"]*"/>', "", ms)
-    if a.extruder is not None:
-        ms = re.sub(r'(<object id="\d+">\s*<metadata key="name" value="[^"]*"/>\s*<metadata key="extruder" value=")\d+(")',
-                    lambda m: m.group(1) + str(a.extruder) + m.group(2), ms)
-    files["Metadata/model_settings.config"] = ms.encode()
-
-    # Project settings
-    changed = []
-    for kv in a.set:
-        if "=" not in kv:
-            raise SystemExit(f"--set expects key=value: {kv}")
-        k, val = kv.split("=", 1)
-        if k not in ps:
-            raise SystemExit(f"unknown parameter in the template: {k}")
-        ps[k] = [val] * len(ps[k]) if isinstance(ps[k], list) else val
-        changed.append(k)
-    if changed and "different_settings_to_system" in ps:
-        d = ps["different_settings_to_system"]
-        keys = set(filter(None, d[0].split(";"))) | {k for k in changed if not k.startswith(("filament_", "printer_", "machine_", "nozzle_"))}
-        d[0] = ";".join(sorted(keys))
     for k in SETTINGS_KEYS:
         if ps.get(k) not in (None, "", [], [""]):
             ps[k] = [""] * len(ps[k]) if isinstance(ps[k], list) else ""
             cleared.append(k)
-    files["Metadata/project_settings.config"] = json.dumps(ps, indent=4, ensure_ascii=False).encode()
+    return cleared
 
-    # Outdated thumbnails and slicing data
-    for n in list(files):
-        if n.startswith("Metadata/") and (n.endswith((".png", ".gcode")) or re.match(r"Metadata/plate_\d+\.json", n)):
-            del files[n]
-    rels = files["_rels/.rels"].decode()
-    files["_rels/.rels"] = re.sub(r'\s*<Relationship Target="/Metadata/[^"]+\.png"[^>]*/>', "", rels).encode()
+
+# ---------------------------------------------------------------- layout
+
+def layout(parts, bed, spacing):
+    bx, by, bw, bd, _ = bed
+    rows, row, x = [], [], 0.0
+    for p in parts:
+        w = p["size"][0]
+        if row and x + w > bw:
+            rows.append(row)
+            row, x = [], 0.0
+        row.append(p)
+        x += w + spacing
+    rows.append(row)
+    widths = [sum(p["size"][0] for p in r) + spacing * (len(r) - 1) for r in rows]
+    depths = [max(p["size"][1] for p in r) for r in rows]
+    total_d = sum(depths) + spacing * (len(rows) - 1)
+    if max(widths) > bw or total_d > bd:
+        fail(f"the {len(parts)} parts do not fit on one {bw:g} x {bd:g} mm plate "
+             f"(layout needs {max(widths):.0f} x {total_d:.0f} mm): build fewer copies per project")
+    y = by + total_d / 2
+    for r, width, depth in zip(rows, widths, depths):
+        x = bx - width / 2
+        for p in r:
+            p["x"], p["y"] = x + p["size"][0] / 2, y - depth / 2
+            x += p["size"][0] + spacing
+        y -= depth + spacing
+
+
+# ---------------------------------------------------------------- thumbnail
+
+def png(width, height, rgba):
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + bytes(rgba[y * width * 4:(y + 1) * width * 4]) for y in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def render(parts, size, colours):
+    """Shaded isometric view of the parts as laid out, as RGBA bytes."""
+    az, el = math.radians(35), math.radians(32)
+    ca, sa, ce, se = math.cos(az), math.sin(az), math.cos(el), math.sin(el)
+    light = (-0.45, -0.55, 0.7)
+    tris = []
+    for p in parts:
+        r, g, b = colours[p["extruder"] - 1] if p["extruder"] - 1 < len(colours) else (200, 200, 200)
+        lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255
+        if lum < 0.3:  # keep dark filaments readable
+            r, g, b = (int(c * 0.4 + 150 * 0.6) for c in (r, g, b))
+        pts = []
+        for x, y, z in p["verts"]:
+            wx, wy, wz = x + p["x"], y + p["y"], z + p["size"][2] / 2
+            xr, yr = wx * ca - wy * sa, wx * sa + wy * ca
+            pts.append((xr, yr * se + wz * ce, yr * ce - wz * se))
+        for f in p["faces"]:
+            a, b2, c = pts[f[0]], pts[f[1]], pts[f[2]]
+            u = (b2[0] - a[0], b2[1] - a[1], b2[2] - a[2])
+            v = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
+            n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+            ln = math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2) or 1
+            shade = 0.35 + 0.65 * abs((n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / ln)
+            tris.append((a, b2, c, (int(r * shade), int(g * shade), int(b * shade))))
+    if not tris:
+        return None
+    xs = [q[0] for t in tris for q in t[:3]]
+    ys = [q[1] for t in tris for q in t[:3]]
+    scale = 0.9 * size / max(max(xs) - min(xs), max(ys) - min(ys), 1e-6)
+    ox = size / 2 - scale * (max(xs) + min(xs)) / 2
+    oy = size / 2 + scale * (max(ys) + min(ys)) / 2
+    depth = [float("inf")] * (size * size)
+    img = bytearray(size * size * 4)
+    for a, b2, c, col in tris:
+        p0, p1, p2 = [(ox + scale * q[0], oy - scale * q[1], q[2]) for q in (a, b2, c)]
+        den = (p1[1] - p2[1]) * (p0[0] - p2[0]) + (p2[0] - p1[0]) * (p0[1] - p2[1])
+        if abs(den) < 1e-9:
+            continue
+        x0, x1 = max(int(min(p0[0], p1[0], p2[0])), 0), min(int(max(p0[0], p1[0], p2[0])) + 1, size - 1)
+        y0, y1 = max(int(min(p0[1], p1[1], p2[1])), 0), min(int(max(p0[1], p1[1], p2[1])) + 1, size - 1)
+        for py in range(y0, y1 + 1):
+            for px in range(x0, x1 + 1):
+                w0 = ((p1[1] - p2[1]) * (px - p2[0]) + (p2[0] - p1[0]) * (py - p2[1])) / den
+                w1 = ((p2[1] - p0[1]) * (px - p2[0]) + (p0[0] - p2[0]) * (py - p2[1])) / den
+                w2 = 1 - w0 - w1
+                if w0 < -1e-6 or w1 < -1e-6 or w2 < -1e-6:
+                    continue
+                z = w0 * p0[2] + w1 * p1[2] + w2 * p2[2]
+                i = py * size + px
+                if z < depth[i]:
+                    depth[i] = z
+                    img[i * 4:i * 4 + 4] = bytes((col[0], col[1], col[2], 255))
+    return img
+
+
+def filament_colours(ps):
+    out = []
+    for c in ps.get("filament_colour", []):
+        m = re.fullmatch(r"#?([0-9a-fA-F]{6})([0-9a-fA-F]{2})?", c.strip())
+        out.append(tuple(int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4)) if m else (200, 200, 200))
+    return out
+
+
+# ---------------------------------------------------------------- writing the project
+
+def write_project(template, parts, ps, out, title, thumbnail=True):
+    """Write a project with `parts` (dicts with name, verts, faces, size, x, y, extruder, settings)."""
+    files = {}
+    files["[Content_Types].xml"] = template.get("[Content_Types].xml") or (
+        b'<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n'
+        b' <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n'
+        b' <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>\n'
+        b' <Default Extension="png" ContentType="image/png"/>\n'
+        b' <Default Extension="gcode" ContentType="text/x.gcode"/>\n</Types>\n')
+
+    # Main model: header (metadata) from the template, objects and build items generated.
+    model = template["3D/3dmodel.model"].decode()
+    head = model[:model.index("<resources>")]
+    head, _ = sub_meta(head, "Title", escape(title))
+    for meta in MODEL_META:
+        head, _ = sub_meta(head, meta, "")
+    resources, items, rels = [], [], []
+    for i, p in enumerate(parts):
+        mid, wid = 2 * i + 1, 2 * i + 2
+        p["mid"], p["wid"], p["tz"] = mid, wid, f"{p['size'][2] / 2:.6g}"
+        path = f"/3D/Objects/object_{i + 1}.model"
+        resources.append(f'  <object id="{wid}" p:UUID="{i + 1:08x}-61cb-4c03-9d28-80fed5dfa1dc" type="model">\n'
+                         f'   <components>\n    <component p:path="{path}" objectid="{mid}" '
+                         f'p:UUID="{(i + 1) << 16:08x}-b206-40ff-9872-83e8017abed1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>\n'
+                         f'   </components>\n  </object>')
+        items.append(f'  <item objectid="{wid}" p:UUID="{wid:08x}-b1ec-4553-aec9-835e5b724bb4" '
+                     f'transform="1 0 0 0 1 0 0 0 1 {p["x"]:.6g} {p["y"]:.6g} {p["tz"]}" printable="1"/>')
+        rels.append(f' <Relationship Target="{path}" Id="rel-{i + 1}" '
+                    'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>')
+        vx = "\n".join(f'     <vertex x="{x:.6g}" y="{y:.6g}" z="{z:.6g}"/>' for x, y, z in p["verts"])
+        tx = "\n".join(f'     <triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in p["faces"])
+        files[path[1:]] = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" '
+            'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
+            'xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" '
+            'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p">\n'
+            ' <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n'
+            f'  <object id="{mid}" p:UUID="{(i + 1) << 16:08x}-81cb-4c03-9d28-80fed5dfa1dc" type="model">\n'
+            f'   <mesh>\n    <vertices>\n{vx}\n    </vertices>\n    <triangles>\n{tx}\n    </triangles>\n'
+            '   </mesh>\n  </object>\n </resources>\n <build/>\n</model>\n').encode()
+    files["3D/3dmodel.model"] = (head + "<resources>\n" + "\n".join(resources) + "\n </resources>\n"
+                                 ' <build p:UUID="2c7c17d8-22b5-4d84-8835-1976022ea369">\n' + "\n".join(items)
+                                 + "\n </build>\n</model>\n").encode()
+    files["3D/_rels/3dmodel.model.rels"] = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n'
+        + "\n".join(rels) + "\n</Relationships>\n").encode()
+
+    # Thumbnails
+    thumbs = []
+    if thumbnail and sum(len(p["faces"]) for p in parts) <= 150000:
+        colours = filament_colours(ps)
+        for name, size in (("Metadata/plate_1.png", 256), ("Metadata/plate_1_small.png", 128)):
+            img = render(parts, size, colours)
+            if img is not None:
+                files[name] = png(size, size, img)
+                thumbs.append(name)
+    root_rels = [' <Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>']
+    if thumbs:
+        root_rels += [' <Relationship Target="/Metadata/plate_1.png" Id="rel-2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/>',
+                      ' <Relationship Target="/Metadata/plate_1.png" Id="rel-4" Type="http://schemas.bambulab.com/package/2021/cover-thumbnail-middle"/>',
+                      ' <Relationship Target="/Metadata/plate_1_small.png" Id="rel-5" Type="http://schemas.bambulab.com/package/2021/cover-thumbnail-small"/>']
+    files["_rels/.rels"] = ('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n'
+                            + "\n".join(root_rels) + "\n</Relationships>\n").encode()
+
+    # Object settings and plate
+    ms_t = template.get("Metadata/model_settings.config", b"").decode()
+    plate_meta = re.findall(r'\s*<metadata key="(?!thumbnail_file|thumbnail_no_light_file|top_file|pick_file)[^"]+" value="[^"]*"/>',
+                            (re.search(r"<plate>(.*?)</plate>", ms_t, re.S) or re.match("", "")).group(1) or "") \
+        if "<plate>" in ms_t else ['\n    <metadata key="plater_id" value="1"/>', '\n    <metadata key="plater_name" value=""/>',
+                                   '\n    <metadata key="locked" value="false"/>']
+    plate_meta = [m.strip() for m in plate_meta]
+    if thumbs:
+        plate_meta.append('<metadata key="thumbnail_file" value="Metadata/plate_1.png"/>')
+    ms = ['<?xml version="1.0" encoding="UTF-8"?>', "<config>"]
+    for i, p in enumerate(parts):
+        name = escape(p["name"], {'"': "&quot;"})
+        ms.append(f'  <object id="{p["wid"]}">')
+        ms.append(f'    <metadata key="name" value="{name}"/>')
+        ms.append(f'    <metadata key="extruder" value="{p["extruder"]}"/>')
+        for k, v in p["settings"].items():
+            ms.append(f'    <metadata key="{escape(k)}" value="{escape(str(v), {chr(34): "&quot;"})}"/>')
+        ms.append(f'    <metadata face_count="{len(p["faces"])}"/>')
+        ms.append(f'    <part id="{p["mid"]}" subtype="normal_part" uuid="{uuid.uuid4()}">')
+        ms.append(f'      <metadata key="name" value="{name}"/>')
+        ms.append('      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>')
+        ms.append(f'      <metadata key="source_file" value="{name}.stl"/>')
+        ms.append(f'      <metadata key="source_object_id" value="{i}"/>')
+        ms.append('      <metadata key="source_volume_id" value="0"/>')
+        ms.append('      <metadata key="source_offset_x" value="0"/>')
+        ms.append('      <metadata key="source_offset_y" value="0"/>')
+        ms.append(f'      <metadata key="source_offset_z" value="{p["tz"]}"/>')
+        ms.append(f'      <mesh_stat face_count="{len(p["faces"])}" edges_fixed="0" degenerate_facets="0" '
+                  'facets_removed="0" facets_reversed="0" backwards_edges="0"/>')
+        ms.append("    </part>")
+        ms.append("  </object>")
+    ms.append("  <plate>")
+    ms += ["    " + m for m in plate_meta]
+    for i, p in enumerate(parts):
+        ms += ["    <model_instance>", f'      <metadata key="object_id" value="{p["wid"]}"/>',
+               '      <metadata key="instance_id" value="0"/>',
+               f'      <metadata key="identify_id" value="{100 + i}"/>', "    </model_instance>"]
+    ms += ["  </plate>", "  <assemble>"]
+    for p in parts:
+        ms.append(f'   <assemble_item object_id="{p["wid"]}" instance_id="0" '
+                  f'transform="1 0 0 0 1 0 0 0 1 {p["x"]:.6g} {p["y"]:.6g} {p["tz"]}" offset="0 0 0" />')
+    ms += ["  </assemble>", "</config>", ""]
+    files["Metadata/model_settings.config"] = "\n".join(ms).encode()
+
+    files["Metadata/project_settings.config"] = json.dumps(ps, indent=4, ensure_ascii=False).encode()
+    si = template.get("Metadata/slice_info.config", b"").decode()
+    header = re.search(r"\s*<header>.*?</header>", si, re.S)
+    files["Metadata/slice_info.config"] = ('<?xml version="1.0" encoding="UTF-8"?>\n<config>'
+                                           + (header.group(0) if header else "") + "\n</config>\n").encode()
+    files["Metadata/cut_information.xml"] = ('<?xml version="1.0" encoding="utf-8"?>\n<objects>\n' + "".join(
+        f' <object id="{i + 1}">\n  <cut_id id="0" check_sum="1" connectors_cnt="0"/>\n </object>\n'
+        for i in range(len(parts))) + "</objects>\n").encode()
+    files["Metadata/filament_sequence.json"] = DEFAULT_FILAMENT_SEQUENCE
 
     order = ["[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model", "3D/_rels/3dmodel.model.rels"]
-    with zipfile.ZipFile(a.out, "w", zipfile.ZIP_DEFLATED) as z:
-        for n in order + [n for n in files if n not in order]:
-            if n in files:
-                z.writestr(n, files[n])
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for n in order + sorted(n for n in files if n not in order):
+            z.writestr(n, files[n])
+    return files
 
-    print(f"{a.out}: {len(verts)} vertices, {len(faces)} triangles, "
-          f"{size[0]:.2f} x {size[1]:.2f} x {size[2]:.2f} mm, AMS slot: {a.extruder or 'from the template'}, "
-          f"changed settings: {', '.join(changed) or 'none'}")
+
+# ---------------------------------------------------------------- Bambu Studio check
+
+def find_bambu_studio():
+    env = os.environ.get("BAMBU_STUDIO")
+    if env:
+        return env if os.path.isfile(env) else None
+    for name in ("bambu-studio", "BambuStudio", "bambu-studio.exe"):
+        found = shutil.which(name)
+        if found:
+            return found
+    candidates = [r"C:\Program Files\Bambu Studio\bambu-studio.exe",
+                  "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"]
+    if sys.platform == "win32":
+        try:
+            import winreg
+            for hive, key in ((winreg.HKEY_LOCAL_MACHINE, r"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
+                              (winreg.HKEY_LOCAL_MACHINE, r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+                              (winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall")):
+                try:
+                    root = winreg.OpenKey(hive, key)
+                except OSError:
+                    continue
+                for i in range(winreg.QueryInfoKey(root)[0]):
+                    try:
+                        sub = winreg.OpenKey(root, winreg.EnumKey(root, i))
+                        if "Bambu Studio" in str(winreg.QueryValueEx(sub, "DisplayName")[0]):
+                            candidates.insert(0, str(winreg.QueryValueEx(sub, "DisplayIcon")[0]).split(",")[0].strip('"'))
+                    except OSError:
+                        pass
+        except ImportError:
+            pass
+    return next((c for c in candidates if os.path.isfile(c)), None)
+
+
+def slicer_check(path, expected=None, n_objects=None):
+    """Slice with Bambu Studio. Returns True (accepted), False (rejected) or None (not available)."""
+    exe = find_bambu_studio()
+    if not exe:
+        print("Bambu Studio check: skipped (Bambu Studio not found; set BAMBU_STUDIO to its executable)")
+        return None
+    tmp = tempfile.mkdtemp(prefix="bambu3mf_")
+    try:
+        try:
+            proc = subprocess.run([exe, "--slice", "0", "--outputdir", tmp, os.path.abspath(path)],
+                                  capture_output=True, timeout=900)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f"Bambu Studio check: could not run {exe}: {e}")
+            return None
+        try:
+            result = json.load(open(os.path.join(tmp, "result.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            print(f"Bambu Studio check: no result from {exe} (exit code {proc.returncode})")
+            return None
+        if result.get("return_code") != 0:
+            print(f"Bambu Studio check: REJECTED: {result.get('error_string')} (code {result.get('return_code')})")
+            return False
+        ok = True
+        plates = result.get("sliced_plates", [])
+        if n_objects is not None and sum(len(p.get("objects", [])) for p in plates) != n_objects:
+            print(f"Bambu Studio check: FAILED: expected {n_objects} object(s), Bambu Studio sliced "
+                  f"{sum(len(p.get('objects', [])) for p in plates)}")
+            ok = False
+        gcode = "".join(open(os.path.join(tmp, f), encoding="utf-8", errors="replace").read()
+                        for f in os.listdir(tmp) if f.endswith(".gcode"))
+        for k, v in (expected or {}).items():
+            m = re.search(r"^; %s = (.*)$" % re.escape(k), gcode, re.M)
+            got = m.group(1).strip() if m else None
+            if got is not None and [s.strip('"') for s in got.split(";")] != [v] * len(got.split(";")):
+                print(f"Bambu Studio check: FAILED: {k} is {got} in the sliced file, expected {v}")
+                ok = False
+        seconds = sum(p.get("total_predication", 0) for p in plates)
+        grams = {}
+        for p in plates:
+            for f in p.get("filaments", []):
+                grams[f.get("id")] = grams.get(f.get("id"), 0) + f.get("total_used_g", 0)
+        used = ", ".join(f"slot {k}: {v:.1f} g" for k, v in sorted(grams.items()))
+        warn = " ".join(filter(None, (p.get("warning_message") for p in plates)))
+        if ok:
+            print(f"Bambu Studio check: OK, sliced in Bambu Studio: about {int(seconds // 3600)} h "
+                  f"{int(seconds % 3600 // 60):02d} min, {used}" + (f"; warnings: {warn}" if warn else ""))
+        return ok
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- commands
+
+def load_template(path):
+    files = read_zip(path)
+    if "Metadata/project_settings.config" not in files or "3D/3dmodel.model" not in files:
+        fail(f"{path} is not a project saved by Bambu Studio (no Metadata/project_settings.config)")
+    return files, json.loads(files["Metadata/project_settings.config"])
+
+
+def make_part(stl, name, extruder, settings):
+    verts, faces = read_stl(stl)
+    lo = [min(v[i] for v in verts) for i in range(3)]
+    hi = [max(v[i] for v in verts) for i in range(3)]
+    c = [(lo[i] + hi[i]) / 2 for i in range(3)]
+    return {"stl": stl, "name": name, "extruder": extruder, "settings": settings,
+            "verts": [(x - c[0], y - c[1], z - c[2]) for x, y, z in verts], "faces": faces,
+            "size": [hi[i] - lo[i] for i in range(3)]}
+
+
+def cmd_build(a):
+    template, ps = load_template(a.template)
+    bed = bed_geometry(ps)
+    n_slots = len(ps.get("filament_settings_id", [])) or 1
+    global_settings = {}
+    if a.parts:
+        try:
+            spec = json.load(open(a.parts, encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            fail(f"cannot read {a.parts}: {e}")
+        base = os.path.dirname(os.path.abspath(a.parts))
+        global_settings.update({k: str(v) for k, v in spec.get("settings", {}).items()})
+        entries = spec.get("parts") or fail(f"{a.parts}: no \"parts\"")
+    else:
+        if not (a.stl and a.name):
+            fail("build needs --stl and --name, or --parts PARTS.json")
+        base = os.getcwd()
+        entries = [{"stl": a.stl, "name": a.name, "copies": a.copies, "extruder": a.extruder}]
+    global_settings.update(parse_set(a.set))
+    apply_settings(ps, global_settings)
+    supports_on = ps.get("enable_support") in ("1", ["1"])
+
+    parts, meshes = [], {}
+    for n, e in enumerate(entries, 1):
+        where = f"part {n} ({e.get('name', '?')})"
+        if "stl" not in e or "name" not in e:
+            fail(f"{where}: each part needs \"stl\" and \"name\"")
+        extruder = int(e.get("extruder") or 1)
+        if not 1 <= extruder <= n_slots:
+            fail(f"{where}: extruder must be between 1 and {n_slots}")
+        settings = {k: str(v) for k, v in (e.get("settings") or {}).items()}
+        apply_settings(ps, settings, per_part=True, where=where)
+        copies = int(e.get("copies") or 1)
+        stl = e["stl"] if os.path.isabs(e["stl"]) else os.path.join(base, e["stl"])
+        if stl not in meshes:
+            meshes[stl] = make_part(stl, "", 1, {})
+        for k in range(copies):
+            p = dict(meshes[stl])
+            p.update(name=e["name"] if copies == 1 else f"{e['name']}-{k + 1}", extruder=extruder, settings=settings)
+            parts.append(p)
+
+    problems = False
+    for p in parts:
+        if p["size"][0] > bed[2] or p["size"][1] > bed[3] or p["size"][2] > bed[4]:
+            fail(f"{p['name']}: part too large: {p['size'][0]:.1f} x {p['size'][1]:.1f} x {p['size'][2]:.1f} mm "
+                 f"for a build volume of {bed[2]:g} x {bed[3]:g} x {bed[4]:g} mm")
+    for stl, m in meshes.items():
+        label = os.path.basename(stl)
+        open_edges, nonmanifold = mesh_defects(m["faces"])
+        if open_edges or nonmanifold:
+            print(f"WARNING: {label}: mesh is not closed: {open_edges} open edge(s), {nonmanifold} non-manifold "
+                  "edge(s). Fix the part before delivering.")
+            problems = True
+        part_supports = supports_on or any(p["settings"].get("enable_support") == "1" for p in parts if p["stl"] == stl)
+        for w in printability(m["verts"], m["faces"], m["size"], part_supports):
+            print(f"WARNING: {label}: {w}")
+            problems = True
+    slots = sorted({p["extruder"] for p in parts})
+    tower_note = None
+    if len(slots) > 1:
+        print(f"NOTE: {len(slots)} AMS slots on one plate ({', '.join(map(str, slots))}): the printer changes filament "
+              "on every layer where they alternate, which adds a lot of time and purged filament (see the "
+              "Bambu Studio check). Printing each slot on its own plate is much faster.")
+        # Keep the prime tower inside the plate (it grows with the part height) and keep parts away from it.
+        y_max = bed[1] + bed[3] / 2
+        tower_y = y_max - 60
+        if "wipe_tower_y" in ps and "wipe_tower_y" not in global_settings:
+            current = ps["wipe_tower_y"][0] if isinstance(ps["wipe_tower_y"], list) else ps["wipe_tower_y"]
+            if float(current) > tower_y:
+                ps["wipe_tower_y"] = [f"{tower_y:g}"] if isinstance(ps["wipe_tower_y"], list) else f"{tower_y:g}"
+                tower_note = f"prime tower moved to y={tower_y:g} so that it stays on the plate"
+            tower_y = min(tower_y, float(current))
+        y_min = bed[1] - bed[3] / 2
+        bed = (bed[0], (y_min + tower_y - 5) / 2, bed[2], tower_y - 5 - y_min, bed[4])
+    layout(parts, bed, a.spacing)
+
+    files = template
+    cleared = clear_personal(ps)
+    model = files["3D/3dmodel.model"].decode()
+    cleared += [meta for meta in MODEL_META if sub_meta(model, meta, "")[1].strip()]
+    if global_settings and "different_settings_to_system" in ps:
+        d = ps["different_settings_to_system"]
+        keys = set(filter(None, d[0].split(";"))) | {k for k in global_settings if not k.startswith(NOT_PER_PART)}
+        d[0] = ";".join(sorted(keys))
+    title = a.title or parts[0]["name"]
+    written = write_project(template, parts, ps, a.out, title, thumbnail=not a.no_thumbnail)
+
+    print(f"{a.out}: {len(parts)} part(s) on the plate")
+    for p in parts:
+        extra = ", ".join(f"{k}={v}" for k, v in p["settings"].items())
+        print(f"  {p['name']}: {p['size'][0]:.1f} x {p['size'][1]:.1f} x {p['size'][2]:.1f} mm at "
+              f"({p['x']:.0f}, {p['y']:.0f}), {len(p['faces'])} triangles, AMS slot {p['extruder']}"
+              + (f", own settings: {extra}" if extra else ""))
+    print(f"project settings changed: {', '.join(f'{k}={v}' for k, v in global_settings.items()) or 'none'}")
+    if tower_note:
+        print(tower_note)
+    print("thumbnail: " + ("added" if "Metadata/plate_1.png" in written else "none"))
     if cleared:
         print(f"personal data cleared: {', '.join(cleared)}")
-    if open_edges or nonmanifold:
-        print(f"WARNING: mesh is not closed: {open_edges} open edge(s), {nonmanifold} non-manifold edge(s). "
-              "Fix the part before delivering.")
-    else:
-        print("mesh is closed")
+    if not problems:
+        print("mesh checks: OK (closed, flat base, no steep overhangs)")
+    if not a.no_check:
+        if slicer_check(a.out, global_settings, len(parts)) is False:
+            fail("Bambu Studio rejected the project: do not deliver it", code=3)
+
+
+def cmd_check(a):
+    result = slicer_check(a.project)
+    sys.exit({True: 0, False: 3, None: 2}[result])
+
+
+def cmd_audit(a):
+    found = audit(read_zip(a.project))
+    for k, v in found:
+        print(f"PERSONAL DATA? {k} = {v}")
+    print("no personal data found" if not found else f"{len(found)} item(s) to check")
+    sys.exit(1 if found else 0)
+
+
+def cmd_make_template(a):
+    files, ps = load_template(a.project)
+    cleared = clear_personal(ps)
+    model = files["3D/3dmodel.model"].decode()
+    cleared += [meta for meta in MODEL_META if sub_meta(model, meta, "")[1].strip()]
+    dropped = sorted(n for n in files if n.startswith("Auxiliaries/") or n.endswith((".png", ".gcode"))
+                     or re.match(r"Metadata/plate_\d+\.json", n))
+    bed = bed_geometry(ps)
+    empty = [{"name": "piece", "verts": [], "faces": [], "size": [0, 0, 0], "x": bed[0], "y": bed[1],
+              "extruder": 1, "settings": {}}]
+    write_project(files, empty, ps, a.out, "piece", thumbnail=False)
+    data = open(a.out, "rb").read()
+    found = audit(read_zip(a.out))
+    fil = ps.get("filament_settings_id", [])
+    print(f"{a.out}: template created from {a.project}")
+    print(f"  Bambu Studio {ps.get('version', '?')}, printer: {ps.get('printer_settings_id', '?')}, "
+          f"process: {ps.get('print_settings_id', '?')}")
+    print(f"  filaments ({len(fil)} slots): " + "; ".join(f"{i + 1}: {f}" for i, f in enumerate(fil)))
+    print(f"  removed: parts, thumbnails and slicing results ({len(dropped)} file(s)); "
+          f"personal data cleared: {', '.join(cleared) or 'none'}")
+    print(f"  size {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}")
+    if found:
+        for k, v in found:
+            print(f"PERSONAL DATA? {k} = {v}")
+        fail("the template still contains data to check (see above)")
+    print("  personal data audit: clean")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Ready-to-print Bambu Studio projects (.3mf) from a template and STL files.",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    sub = ap.add_subparsers(dest="command", required=True)
+    b = sub.add_parser("build", help="build a project")
+    b.add_argument("out", metavar="OUTPUT.3mf")
+    b.add_argument("--stl", help="part to print (with --name)")
+    b.add_argument("--name", help="part name")
+    b.add_argument("--copies", type=int, default=1, help="number of copies of --stl (same settings)")
+    b.add_argument("--extruder", type=int, default=1, help="AMS slot for --stl (1 to N)")
+    b.add_argument("--parts", metavar="PARTS.json", help="several parts, each with its own settings")
+    b.add_argument("--set", action="append", default=[], metavar="key=value", help="project-wide setting")
+    b.add_argument("--template", default=DEFAULT_TEMPLATE, help="template .3mf project (default: modele_A1.3mf)")
+    b.add_argument("--title", help="project title (default: first part name)")
+    b.add_argument("--spacing", type=float, default=10.0, help="gap between parts in mm (default 10)")
+    b.add_argument("--no-thumbnail", action="store_true", help="do not add a thumbnail")
+    b.add_argument("--no-check", action="store_true", help="do not slice the result with Bambu Studio")
+    b.set_defaults(func=cmd_build)
+    c = sub.add_parser("check", help="slice a project with Bambu Studio")
+    c.add_argument("project", metavar="PROJECT.3mf")
+    c.set_defaults(func=cmd_check)
+    d = sub.add_parser("audit", help="look for personal data")
+    d.add_argument("project", metavar="PROJECT.3mf")
+    d.set_defaults(func=cmd_audit)
+    t = sub.add_parser("make-template", help="turn a saved project into a clean template")
+    t.add_argument("project", metavar="PROJECT.3mf")
+    t.add_argument("out", metavar="TEMPLATE.3mf")
+    t.set_defaults(func=cmd_make_template)
+    a = ap.parse_args()
+    if getattr(a, "copies", 1) < 1:
+        fail("--copies must be at least 1")
+    a.func(a)
 
 
 if __name__ == "__main__":
