@@ -1,5 +1,7 @@
 # bambu-3mf-projet
 
+> **Work in progress.** The script is tested on sample meshes, but the projects it generates have not yet been opened and printed in Bambu Studio on a real part. Expect changes; always check the slicing before printing.
+
 Skill for Claude: deliver a 3D-printable part as a **ready-to-print Bambu Studio project (.3mf)**, instead of a bare STL.
 
 Bambu Studio only accepts the settings of a 3MF if it contains the complete project configuration (printer, filaments, profile, ~580 parameters) in the format of its version. Otherwise it loads the geometry only. The skill therefore starts from a real Bambu Studio project (bundled, without the part or any personal data) and replaces only the part, the AMS slot and the requested settings.

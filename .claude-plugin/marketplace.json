@@ -5,12 +5,12 @@
     {
       "name": "bambu-3mf-projet",
       "source": "./plugins/bambu-3mf-projet",
-      "description": "Ready-to-print Bambu Studio projects (.3mf) for the Bambu Lab A1."
+      "description": "[Work in progress] Ready-to-print Bambu Studio projects (.3mf) for the Bambu Lab A1."
     },
     {
       "name": "liens-achat-europe",
       "source": "./plugins/liens-achat-europe",
-      "description": "Verified shopping links to trustworthy European shops (Amazon's European storefronts included) that deliver to the user's country."
+      "description": "[Work in progress] Verified shopping links to trustworthy European shops (Amazon's European storefronts included) that deliver to the user's country."
     },
     {
       "name": "dev-orchestration",

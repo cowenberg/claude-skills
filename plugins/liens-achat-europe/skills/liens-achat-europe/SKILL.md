@@ -5,6 +5,8 @@ description: "Whenever Claude recommends a product to buy (hardware, part, acces
 
 # European shopping links
 
+> Status: work in progress. When a rule does not fit the situation, follow its intent and tell the user.
+
 Apply this every time you recommend a product to buy, even if the user did not explicitly ask where to buy it. Write your answer in the user's language.
 
 ## 1. Work out the delivery context

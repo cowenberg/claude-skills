@@ -5,6 +5,8 @@ description: "Deliver a 3D-printable part as a ready-to-print Bambu Studio proje
 
 # Ready-to-print Bambu Studio project (.3mf)
 
+> Status: work in progress. Generated projects have not yet been confirmed in Bambu Studio on a real part: remind the user to check the slicing, and when something does not work, tell the user.
+
 For any part to print, deliver a **Bambu Studio .3mf project that already contains the right settings**, not just an STL: the user only has to open it, slice and print.
 
 ## Key rule

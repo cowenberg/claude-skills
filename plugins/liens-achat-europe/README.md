@@ -1,5 +1,7 @@
 # liens-achat-europe
 
+> **Work in progress.** The rules and the output format may still change. Links, prices, stock and shipping costs are checked when the answer is written; always confirm them on the shop's site before buying.
+
 Claude skill / Claude Code plugin: whenever Claude recommends a product to buy, it gives **5 verified links** by default (up to 8 when many shops sell it at different prices, 3 per product when it recommends several, or the number you ask for) to different shops that are:
 
 - based in Europe (EU/EEA, Switzerland, United Kingdom, with a customs warning across borders);
