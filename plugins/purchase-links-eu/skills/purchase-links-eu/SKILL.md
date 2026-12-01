@@ -9,6 +9,8 @@ description: "Whenever Claude recommends a product to buy (hardware, part, acces
 
 Apply this every time you recommend a product to buy, even if the user did not explicitly ask where to buy it. Write your answer in the user's language.
 
+**Explicit trigger `/purchase`**: when a message starts with `/purchase` (the plugin's command in Claude Code, or typed as plain text elsewhere, e.g. on claude.ai), treat it as an explicit buying request: run the full search even without other buying intent, for the product named after it, or the product(s) you last recommended if none is named (ask what to buy if there is none). Options written after it ("8 offers", "refurbished", "bundle", "deliver to France", "no Amazon") apply to that request only.
+
 **When not to apply it**: skip the shop search, and just answer, when:
 - the user turns it off for the answer or the conversation ("no links", "just your opinion", "pas de liens", "sans liens"…) or in their instructions ("purchase-links-eu: off");
 - the product is only mentioned, with no buying intent (explaining how something works, comparing technologies, talking about something the user already owns).

@@ -4,6 +4,7 @@ Generic skill: verified shopping links to trustworthy European shops, Amazon's E
 
 ## Structure
 - `.claude-plugin/plugin.json`: plugin manifest (listed in the `claude-skills` marketplace at the repository root).
+- `commands/purchase.md`: the `/purchase` command; it triggers the skill explicitly, with an optional product and per-request options.
 - `skills/purchase-links-eu/SKILL.md`: the skill (written in English so anyone can use it; Claude answers in the user's language). Kept short: details live in `references/`.
 - `skills/purchase-links-eu/references/amazon.md`: Amazon's European storefronts and how to check them.
 - `skills/purchase-links-eu/references/trust-check.md`: trust check for small and unknown shops.

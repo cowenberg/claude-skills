@@ -30,6 +30,23 @@ Reference files: [`amazon.md`](skills/purchase-links-eu/references/amazon.md), [
 
 **claude.ai / Claude desktop**: zip the [`skills/purchase-links-eu`](skills/purchase-links-eu) folder and upload it under *Settings → Capabilities → Skills*.
 
+## Usage
+
+The skill works on its own: whenever Claude recommends a product to buy, it adds the shop links. To ask for them explicitly, use the `/purchase` command:
+
+```
+/purchase Logitech MX Master 3S
+/purchase Bambu Lab A1 hotend 0.4 mm hardened steel 8 offers refurbished
+/purchase
+```
+
+- With a product name, Claude searches for that product.
+- Without one, it uses the product(s) it last recommended in the conversation, or asks what you want to buy.
+- Options after the product apply to that request only: a number of offers (`8 offers`), `refurbished`, `bundle`, a delivery country (`deliver to France`), `no Amazon`.
+- `/purchase` also runs the search when the skill would otherwise skip it (no buying intent detected, or after "no links").
+
+In Claude Code the command comes with the plugin (also available as `/purchase-links-eu:purchase` if another plugin uses the same name). On claude.ai, type `/purchase …` as plain text at the start of your message: the skill recognises it.
+
 ## Tell Claude where you live (optional)
 
 Add a line to your instructions (claude.ai profile preferences, or `~/.claude/CLAUDE.md`), for example:
