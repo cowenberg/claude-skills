@@ -32,7 +32,19 @@ Reference files: [`amazon.md`](skills/purchase-links-eu/references/amazon.md), [
 
 ## Usage
 
-The skill works on its own: whenever Claude recommends a product to buy, it adds the shop links. To ask for them explicitly, use the `/purchase` command:
+### When the skill runs
+
+| Trigger | Example | Notes |
+|---|---|---|
+| **Automatic** | You ask "which ergonomic mouse should I buy?"; Claude recommends one and adds the shop table | The main trigger. Claude decides from the skill's description, so it is likely but not guaranteed (see below) |
+| **Asking in plain words** | "where can I buy this?", "find me the best price for…", "give me links for…" | Any clear buying request, in any language. No exact keyword needed |
+| **`/purchase` command** (Claude Code) | `/purchase Logitech MX Master 3S` | Always runs the search. Also available as `/purchase-links-eu:purchase` if another plugin uses the name `purchase` |
+| **`/purchase` typed as text** (claude.ai and other apps without plugin commands) | `/purchase Logitech MX Master 3S` at the start of a message | The skill recognises it, as long as the skill itself is loaded |
+| **Calling the skill directly** (Claude Code) | `/purchase-links-eu:purchase-links-eu` | Works, but longer than `/purchase` |
+
+**Why the automatic trigger is not guaranteed**: Claude only sees the skill's short description until it decides to load the skill. It may judge that a message is not about buying, answer from memory, or skip the skill in a long or busy conversation. When you want the links for sure, use `/purchase`.
+
+### The `/purchase` command
 
 ```
 /purchase Logitech MX Master 3S
@@ -45,7 +57,10 @@ The skill works on its own: whenever Claude recommends a product to buy, it adds
 - Options after the product apply to that request only: a number of offers (`8 offers`), `refurbished`, `bundle`, a delivery country (`deliver to France`), `no Amazon`.
 - `/purchase` also runs the search when the skill would otherwise skip it (no buying intent detected, or after "no links").
 
-In Claude Code the command comes with the plugin (also available as `/purchase-links-eu:purchase` if another plugin uses the same name). On claude.ai, type `/purchase …` as plain text at the start of your message: the skill recognises it.
+### When the skill does not run
+
+- You turn it off: "no links" or "just your opinion" for one answer, or `purchase-links-eu: off` in your instructions.
+- A product is only mentioned, with no buying intent (how it works, comparing technologies, something you already own). Claude then offers in one line to find shops; answer yes or use `/purchase`.
 
 ## Tell Claude where you live (optional)
 
@@ -67,13 +82,11 @@ Set them in the conversation or in your instructions:
 | Number of links | 5 | `always give me 10 offers` |
 | Bundle mode | off | `purchase-links-eu: bundle mode on` |
 | Refurbished / used | off | `purchase-links-eu: refurbished on` |
-| Skill on/off | on | `no links` for one answer, or `purchase-links-eu: off` |
+| Skill on/off | on | `no links` for one answer, or `purchase-links-eu: off` (see [When the skill does not run](#when-the-skill-does-not-run)) |
 
 **Bundle mode** groups several recommended products by shop to save shipping and reach free-shipping thresholds, and shows the cheapest combination.
 
 **Refurbished / used** adds a second table with up to 3 refurbished or used offers (brand refurbished stores, Amazon's own used offers, retailer second-chance offers, Back Market, Refurbed…), with condition and warranty.
-
-**Turning it off**: say "no links" or "just your opinion" and Claude answers without searching shops. It also skips the search when a product is only mentioned without buying intent, and offers in one line to find shops instead.
 
 ## License
 
