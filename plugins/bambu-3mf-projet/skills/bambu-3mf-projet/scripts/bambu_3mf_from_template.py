@@ -36,6 +36,8 @@ NOT_PER_PART = ("filament_", "printer_", "machine_", "nozzle_", "extruder_", "be
                 "different_settings_to_system", "inherits", "version", "name", "from")
 DEFAULT_FILAMENT_SEQUENCE = b'{"plate_1":{"nozzle_sequence":[],"optimal_assignment":[],"sequence":[]}}'
 OVERHANG_COS = math.cos(math.radians(45))  # faces steeper than 45 degrees from vertical, facing down
+# Finish applied to every project unless overridden: ironing of all top surfaces, 15 % flow, 0.08 mm line spacing.
+DEFAULT_FINISH = {"ironing_type": "top", "ironing_flow": "15%", "ironing_spacing": "0.08"}
 
 
 def fail(msg, code=1):
@@ -586,7 +588,8 @@ def cmd_build(a):
     template, ps = load_template(a.template)
     bed = bed_geometry(ps)
     n_slots = len(ps.get("filament_settings_id", [])) or 1
-    global_settings = {}
+    # Default finish: ironing on every top surface. Overridden by PARTS.json settings, --set or a part's settings.
+    global_settings = {k: v for k, v in DEFAULT_FINISH.items() if k in ps}
     if a.parts:
         try:
             spec = json.load(open(a.parts, encoding="utf-8"))

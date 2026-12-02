@@ -36,6 +36,7 @@ Below, `SCRIPT` stands for `<skill directory>/scripts/bambu_3mf_from_template.py
      ```
      `stl` paths are relative to the JSON file. Top-level `settings` (and `--set`) apply to the whole project; a part's `settings` apply to that part only (print settings such as walls, infill, layer height, ironing, supports; printer and filament settings are project-wide). Every part entry can have `copies`.
    - Options: `--template OTHER.3mf` (user's template), `--spacing MM` (gap between parts, default 10), `--title`, `--no-thumbnail`, `--no-check`.
+   - Default finish: every project gets ironing of all top surfaces at 15 % flow and 0.08 mm line spacing (see "Reference settings"); it shows in `project settings changed`.
    - Settings must be keys that already exist in the template's project settings, with a value of the same kind (whole number, number, percentage); the script refuses anything else. Useful keys: `layer_height`, `wall_loops`, `top_shell_layers`, `bottom_shell_layers`, `sparse_infill_density` (e.g. `40%`), `sparse_infill_pattern` (e.g. `gyroid`), `ironing_type` (`no ironing` / `top` / `topmost` / `solid`), `enable_support` (`0`/`1`), `brim_type`.
 4. Read the script output:
    - `ERROR: ...`: nothing was written; fix the request (unknown key, wrong value type, part too large, parts do not fit on one plate…).
@@ -54,7 +55,7 @@ Below, `SCRIPT` stands for `<skill directory>/scripts/bambu_3mf_from_template.py
 Bambu Studio is found automatically (PATH, Windows registry, usual install folders); set the `BAMBU_STUDIO` environment variable to its executable otherwise.
 
 ## Reference settings (functional PLA part)
-6 walls; 6 solid top and bottom layers; 40 % gyroid infill; top surface ironing; no supports. These are the default template's settings. Hole tapped directly into the plastic: 5.4 mm pilot hole for a 1/4"-20 screw.
+6 walls; 6 solid top and bottom layers; 40 % gyroid infill; no supports (the default template's settings). Finish: ironing of every top surface with 15 % ironing flow and 0.08 mm ironing line spacing; the script applies it to every project, whatever the template (`ironing_type=top`, `ironing_flow=15%`, `ironing_spacing=0.08`). Change it only when the user asks, with `--set` or a part's `settings` (e.g. `ironing_type=no ironing` for a part whose top is not visible). Hole tapped directly into the plastic: 5.4 mm pilot hole for a 1/4"-20 screw.
 
 ## Limits
 - All parts go on one plate; the script stops when they do not fit.

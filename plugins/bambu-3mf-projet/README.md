@@ -22,6 +22,8 @@ Bambu Studio only accepts the settings of a 3MF if it contains the complete proj
 ## Default template project
 Bambu Studio 02.08.02.61 · Bambu Lab A1, 0.4 nozzle · textured PEI plate · 4 × Bambu PLA Basic @BBL A1 · 0.16mm Optimal @BBL A1 profile (6 walls, 6/6 solid layers, 40 % gyroid infill, top ironing).
 
+**Finish of every project**: ironing of all top surfaces, 15 % ironing flow, 0.08 mm ironing line spacing. The script applies it whatever the template; it can be changed per project (`--set`) or per part.
+
 For another printer, another Bambu Studio version or other filaments, save any project in your Bambu Studio with the right printer, filaments and process, and give it to Claude: the skill turns it into a template with `make-template`.
 
 ## Installation

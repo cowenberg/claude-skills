@@ -108,6 +108,16 @@ class Bambu3mfTest(unittest.TestCase):
         self.assertIn('key="extruder" value="2"', ms)
         self.assertIn("Support &quot;A&amp;B&quot;", ms)
 
+    def test_default_finish_is_top_ironing(self):
+        self.build("finish.3mf", "--stl", self.cube, "--name", "cube")
+        ps = json.loads(self.read("finish.3mf")["Metadata/project_settings.config"])
+        self.assertEqual((ps["ironing_type"], ps["ironing_flow"], ps["ironing_spacing"]), ("top", "15%", "0.08"))
+        for key in ("ironing_flow", "ironing_spacing"):
+            self.assertIn(key, ps["different_settings_to_system"][0].split(";"))
+        self.build("override.3mf", "--stl", self.cube, "--name", "cube", "--set", "ironing_flow=12%")
+        ps = json.loads(self.read("override.3mf")["Metadata/project_settings.config"])
+        self.assertEqual((ps["ironing_flow"], ps["ironing_spacing"]), ("12%", "0.08"))
+
     def test_copies_are_laid_out_without_overlap(self):
         self.build("copies.3mf", "--stl", self.cube, "--name", "cube", "--copies", "3")
         files = self.read("copies.3mf")
