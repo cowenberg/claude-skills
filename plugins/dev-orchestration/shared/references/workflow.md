@@ -76,7 +76,7 @@ Every feature is cut into **small, easy tasks**, run **in parallel whenever poss
 4. **Commit the registry, spec and contract on the main branch**: worktrees created by `isolation: worktree` branch from the default branch, and CI reads the registry from it.
 5. Launch the subagent by its type. Do not pass a `name` on the Agent call for isolated agents (with agent teams enabled, a named call becomes a teammate running in the main checkout). Override `model` when the task needs a different tier.
 6. The agent's first action in its worktree is `git switch -c <branch>` (or `git switch <branch>` for rework; first make sure no other worktree holds that branch: `git worktree list`).
-7. When the agent stops with `Task <id> — DONE`, the stop gate has already checked the task (committed, in scope, lint and unit tests green) and set it to `in_review`: launch the reviewer (and the bdd check) with their own registry tasks, created with `--reviews <id>`. The reviewer never spends a review on unfinished work. When a review stops, its verdict moves the reviewed task by itself: "changes requested" → `changes_requested` (always wins), "approved" → `approved` (only while it is still `in_review`, so one approval cannot cancel another review's request). If it stops with `BLOCKED: <reason>`, answer the question or open the needed task, then relaunch it. If the gate let it go after 3 refusals, the task is `blocked` with the reasons in its notes: split it, rephrase it or choose a more capable model.
+7. When the agent stops with `Task <id> — DONE`, the stop gate has already checked the task (committed, in scope, lint and unit tests green) and set it to `in_review`: launch the reviewer (and the bdd check) with their own registry tasks, created with `--reviews <id>`. The reviewer never spends a review on unfinished work. When a review stops, its verdict moves the reviewed task by itself: "changes requested" → `changes_requested` (always wins), "approved" → `approved` (only while it is still `in_review`, so one approval cannot cancel another review's request). If it stops with `BLOCKED: <question>`, the gate has set the task to `blocked` with the question in its notes (`registry_tool.py questions` lists them all): answer it yourself only if the spec, a decision, the contract or the brief already settles it; otherwise ask the user ([roles.md](roles.md#unclear-points-go-to-the-user)). Record the answer, `registry_tool.py status <id> in_progress`, and relaunch the agent with the answer in its brief. If the gate let it go after 3 refusals, the task is `blocked` with the reasons in its notes: split it, rephrase it or choose a more capable model.
 8. `changes_requested` → relaunch the author with the review report as input (the report is linked in the task's `reports`). The author's next DONE puts the task back to `in_review`, and the review starts again.
 
 ## Integration
@@ -103,7 +103,7 @@ If a date matters to the user, the orchestrator proposes a split — a minimal u
 
 ## Reporting to the user
 
-In the user's language, short: done, in progress, awaiting their decision (numbered questions with options and a recommendation), deviations from the plan and why.
+In the user's language, short: done, in progress, awaiting their decision (numbered questions with options and a recommendation), deviations from the plan and why. Every open question of the agents (`registry_tool.py questions`) appears in this report until the user has answered it; never close it with an assumption.
 
 ## Miscellaneous
 

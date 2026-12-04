@@ -33,6 +33,7 @@ Features are split into small, easy tasks with disjoint files, started in parall
   - `post_write_check.py` runs lint and fast tests on each written file and feeds failures back to the agent;
   - `post_bash_scope.py` catches files changed through the shell outside the task's scope and has the agent undo them;
   - `subagent_stop_gate.py` lets an agent hand back only when its task is really finished: committed, in scope, lint and unit tests green (or explicitly BLOCKED). It then moves the task to `in_review`, so the reviewer never spends a review on unfinished work. After 3 refusals the task is marked blocked for the orchestrator.
+- **Unclear points go to you**: nobody guesses. An agent that meets an ambiguity or an undecided choice stops with its question (context, options, recommendation); the task is marked blocked; the orchestrator answers only from the written spec or a recorded decision, otherwise it asks you, records your answer and relaunches the agent.
 - **Review loop**: the review verdict moves the reviewed task by itself (`changes_requested` or `approved`); only approved tasks are integrated.
 - **Role discipline**: the orchestrator does not code features: writing outside its own files needs your approval.
 - **Spec coverage**: a check fails when a spec rule or invariant has no scenario.

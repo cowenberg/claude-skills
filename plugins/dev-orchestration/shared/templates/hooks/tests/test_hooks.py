@@ -598,9 +598,35 @@ class StopGateTest(ProjectTestCase):
     def test_report_header_is_required(self) -> None:
         self.assertIn("Start your final report", self.refusal(self.stop("All done!")))
 
-    def test_blocked_agent_may_stop(self) -> None:
-        self.assertIsNone(self.refusal(self.stop("Task T1 — BLOCKED: the spec says nothing about deletion")))
+    def test_blocked_agent_may_stop_and_its_question_is_kept(self) -> None:
+        report = (
+            "Task T1 — BLOCKED: may an order be cancelled after it has shipped?\n\n"
+            "**Context:** R4 covers cancellation but not shipped orders.\n"
+            "**Options:** 1. refuse 2. cancel and start a return\n**Recommendation:** 1"
+        )
+        self.assertIsNone(self.refusal(self.stop(report)))
+        task = next(t for t in reg.load_registry(self.root)["tasks"] if t["id"] == "T1")
+        self.assertEqual(task["status"], "blocked")
+        self.assertTrue(task["question"].startswith("may an order be cancelled after it has shipped?"))
+        self.assertIn("**Recommendation:** 1", task["question"])
+        self.assertIn("question: may an order be cancelled", task["notes"])
+        listing = self.run_script("registry_tool.py", {}, "questions")
+        self.assertIn("T1 (backend)", listing.stdout)
+        self.assertIn("**Context:** R4 covers cancellation", listing.stdout)
+        self.assertIn("1 task(s) waiting for an answer", listing.stdout)
+
+    def test_blocked_without_a_question_is_sent_back(self) -> None:
+        self.assertIn("states no question", self.refusal(self.stop("Task T1 — BLOCKED")))
         self.assertEqual(self.status("T1"), "in_progress")
+
+    def test_done_after_an_answer_clears_the_question(self) -> None:
+        self.stop("Task T1 — BLOCKED: which currency?")
+        reg_tool = self.run_script("registry_tool.py", {}, "status", "T1", "in_progress")
+        self.assertEqual(reg_tool.code, 0, reg_tool.stderr)
+        self.commit("src/api/list.py")
+        self.assertIsNone(self.refusal(self.stop("Task T1 — DONE")))
+        task = next(t for t in reg.load_registry(self.root)["tasks"] if t["id"] == "T1")
+        self.assertEqual((task["status"], task.get("question")), ("in_review", None))
 
     def test_no_commit_is_refused(self) -> None:
         self.assertIn("no commit", self.refusal(self.stop("Task T1 — DONE")))

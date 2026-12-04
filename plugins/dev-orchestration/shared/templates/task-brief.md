@@ -22,6 +22,7 @@
 
 - {{technical or product constraints, things not to do}}
 - Anything outside your write paths, the contract or the spec that must change: stop and report it.
+- Anything unclear, ambiguous or undecided: do not guess — stop with `Task {{TASK_ID}} — BLOCKED: <question>` and the question block (`{{KIT_DIR}}/templates/question.md`); the user decides.
 
 ## Done when
 

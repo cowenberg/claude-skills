@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """SubagentStop hook: a team agent may only hand back when its task is really finished.
 
-The agent's final report must start with `Task <id> — DONE` or `Task <id> — BLOCKED: <reason>`.
+The agent's final report must start with `Task <id> — DONE` or `Task <id> — BLOCKED: <question>`.
 
-- BLOCKED: the agent may stop (it needs a decision or a change outside its scope).
+- BLOCKED: the agent may stop — something is unclear, or it needs a decision or a change outside its
+  scope — provided it says what (a BLOCKED without a question is sent back). The task goes to
+  `blocked`; the question and the rest of the report are kept in the task ("question") for
+  registry_tool.py questions, so the orchestrator puts it to the user.
 - DONE, task with a branch (developer, backend, frontend, bdd): the branch has at least one
   commit since the main branch, nothing is left uncommitted in its worktree, every changed file
   is inside the task's scope, and the fast checks pass: the "on_write" checks of quality.json on
@@ -53,9 +56,16 @@ HEADER = re.compile(rf"Task\s+([A-Za-z]+-?\d+)\s*(?:[{DASHES}]|-{{1,2}}|:)\s*(DO
 # "**Verdict:** approved" counts; the unfilled template "Verdict: {{approved | changes requested}}" does not.
 VERDICT = re.compile(r"verdict[*:\s]*(approved|changes requested|ready to stabilize|not ready)", re.IGNORECASE)
 NEGATIVE_VERDICTS = frozenset({"changes requested", "not ready"})
+BLOCKED_REASON = re.compile(r"BLOCKED\b[\s*:]*(.*)", re.IGNORECASE)
+MAX_QUESTION = 4000
 HEADER_HELP = (
     "Start your final report with exactly one of these lines: `Task <id> — DONE` (work finished, committed, "
-    "checks green) or `Task <id> — BLOCKED: <reason>` (you need a decision or a change outside your scope)."
+    "checks green) or `Task <id> — BLOCKED: <question>` (something is unclear, or you need a decision or a "
+    "change outside your scope; then add the question block: context, question, options, recommendation)."
+)
+QUESTION_HELP = (
+    "Your BLOCKED report states no question. Write `Task <id> — BLOCKED: <the question in one line>` and the "
+    "question block (context, question, options with consequences, recommendation, what is blocked)."
 )
 
 
@@ -244,18 +254,31 @@ def problems_for(stop: Stop, registry: dict, root: Path) -> tuple[dict | None, l
     if task is None or task.get("agent") != stop.agent:
         return None, [f"task {header[0]} is not assigned to agent '{stop.agent}' in the registry. {HEADER_HELP}"]
     if header[1] == "BLOCKED":
-        return task, []
+        return task, [] if blocked_question(stop.message) else [QUESTION_HELP]
     policy = reg.policy_of(registry)
     if not task.get("branch"):
         return task, report_problems(Gate(root, policy, None), task)
     return task, implementation_problems(Gate(root, policy, worktree_of(root, task["branch"])), task)
 
 
+def blocked_question(message: str) -> str:
+    """The question of a BLOCKED report: the rest of its header line, then the rest of the report."""
+    lines = message.strip().splitlines()
+    header_index = next((i for i, line in enumerate(lines[:3]) if HEADER.search(line)), 0)
+    match = BLOCKED_REASON.search(lines[header_index]) if lines else None
+    first = match.group(1).strip() if match else ""
+    rest = "\n".join(lines[header_index + 1 :]).strip()
+    return "\n\n".join(part for part in (first, rest) if part)[:MAX_QUESTION]
+
+
 def finish(stop: Stop, task: dict, root: Path) -> None:
     state_file(root, stop).unlink(missing_ok=True)
     if parse_header(stop.message)[1] == "BLOCKED":
+        question = blocked_question(stop.message)
+        summary = question.splitlines()[0]
+        update_task(root, task["id"], {"status": "blocked", "question": question, "note": f"question: {summary}"})
         return
-    update_task(root, task["id"], {"status": "in_review" if task.get("branch") else "done"})
+    update_task(root, task["id"], {"status": "in_review" if task.get("branch") else "done", "question": None})
     if task.get("reviews"):
         apply_verdict(root, task)
 

@@ -58,6 +58,7 @@ KIT_FILES = (
     "references/performance.md",
     "references/documentation.md",
     "templates/task-brief.md",
+    "templates/question.md",
     "templates/code-review.md",
     "templates/spec-review.md",
     "templates/usability-review.md",

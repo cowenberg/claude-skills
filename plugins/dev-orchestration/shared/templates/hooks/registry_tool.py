@@ -14,6 +14,7 @@ Read-only commands:
   ready                          planned tasks that can start now, together, in parallel: dependencies
                                  done, no path overlap with reserving tasks nor with each other
   render [--check]               write docs/agents/assignments.md from the JSON (--check: fail if stale)
+  questions                      tasks waiting for the user's answer (blocked agents' questions)
   usage [--task ID]              tokens and time spent per task (recorded by the stop gate), with totals
   check-branch [--task ID]       check every file changed on a branch is inside its task's scope
                [--branch REF] [--base REF]
@@ -133,6 +134,16 @@ def tokens_cell(task: dict) -> str:
     totals = reg.usage_totals(task)
     read = totals["input"] + totals["cache_read"] + totals["cache_write"]
     return f"{thousands(read)} in / {thousands(totals['output'])} out"
+
+
+def open_questions(registry: dict) -> list[str]:
+    """Print every blocked task's question: they go to the user unless the written spec answers them."""
+    waiting = [t for t in registry["tasks"] if t.get("status") == "blocked"]
+    for task in waiting:
+        question = task.get("question") or f"(no question recorded; notes: {task.get('notes', '')})"
+        print(f"[registry] {task.get('id')} ({task.get('agent')}) - {task.get('title')}\n{question}\n")
+    print(f"[registry] {len(waiting)} task(s) waiting for an answer")
+    return []
 
 
 def usage_report(registry: dict, args: argparse.Namespace) -> list[str]:
@@ -313,6 +324,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     start = commands.add_parser("can-start")
     start.add_argument("task_id")
     commands.add_parser("ready")
+    commands.add_parser("questions")
     usage = commands.add_parser("usage")
     usage.add_argument("--task")
     render_parser = commands.add_parser("render")
@@ -334,6 +346,7 @@ def dispatch(registry: dict, args: argparse.Namespace) -> list[str]:
         "can-start": lambda: can_start(registry, args.task_id),
         "ready": lambda: ready(registry),
         "usage": lambda: usage_report(registry, args),
+        "questions": lambda: open_questions(registry),
         "render": lambda: render(registry, args.check),
         "check-branch": lambda: check_branch(registry, args),
     }

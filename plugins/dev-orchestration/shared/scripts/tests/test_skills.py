@@ -65,6 +65,8 @@ class SkillFilesTest(unittest.TestCase):
             self.assertIn("Project boundary", text, name)
             self.assertIn("ensure_hooks.py", text, name)
             self.assertIn("[dev-orchestration] hooks active", text, name)
+            self.assertIn("Unclear points go to the user", text, name)
+            self.assertIn("registry_tool.py questions", text, name)
 
     def test_generated_from_the_common_source(self) -> None:
         build = PLUGIN_ROOT / "shared" / "scripts" / "build_skills.py"

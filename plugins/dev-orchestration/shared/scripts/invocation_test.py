@@ -17,14 +17,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from smoke_test import Results, find_claude
+from smoke_test import Results, find_claude, remove_tree
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 TIMEOUT_S = 600
@@ -119,7 +118,7 @@ def main(argv: list[str]) -> int:
     check_registration(session, results)
     for command in ("/full-team", "/small-team", "/dev-orchestration:small-team"):
         check_command(session, results, command)
-    shutil.rmtree(folder, ignore_errors=True)
+    remove_tree(folder)
     for label in results.passed:
         print(f"[invocation] PASS {label}")
     for label in results.failed:

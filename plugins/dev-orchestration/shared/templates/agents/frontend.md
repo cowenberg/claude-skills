@@ -31,13 +31,23 @@ In your worktree: `git switch -c <task branch from your brief>` (or `git switch 
 - For each screen delivered, write `docs/ux/<screen>.md` (format: `{{KIT_DIR}}/templates/usability-review.md`).
 - Lint and fast checks run after each write; fix what they report. Small explicit commits; never push, never merge.
 
+## When something is unclear
+
+Never guess. If the spec, the brief, a scenario, the contract or a review leaves a point open, is ambiguous or contradicts itself — or the only way forward is a choice about behavior, data, security, cost or user experience that nobody has made — stop and ask:
+
+- end your final report with `Task <id> — BLOCKED: <the question in one line>`, then the question block from `{{KIT_DIR}}/templates/question.md` (context, question, options with consequences, your recommendation, what is blocked);
+- commit what is already done and sound; do not build anything on an assumption;
+- the question goes to the user through the orchestrator, and you are relaunched with the answer.
+
+A purely internal implementation detail already settled by the spec, the contract and the Clean Code rules is not unclear: decide it and mention it in your report.
+
 ## Finishing
 
 You can only hand back when the task is really finished; a hook checks it when you stop.
 
 - **Your final report starts with exactly one of these lines:**
   - `Task <id> — DONE` — everything is committed on your task branch, nothing is left uncommitted, every changed file is inside your write paths, lint and the unit tests of the modules you touched pass;
-  - `Task <id> — BLOCKED: <reason>` — you need a decision, a spec answer or a change outside your scope.
+  - `Task <id> — BLOCKED: <question>` — something is unclear, or you need a decision or a change outside your scope; add the question block (see above).
 - If you write DONE and a check fails, you are kept running with the list of problems: fix them, commit, and report again. After three refusals you are let go and the task is marked blocked for the orchestrator.
 - On success the task moves to `in_review` automatically.
 

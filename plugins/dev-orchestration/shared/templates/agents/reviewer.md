@@ -36,10 +36,15 @@ Your brief gives: the task id, its branch, its `write_paths`, the spec files and
 5. **Compliance**: the contract exactly; the task's scope (`python .claude/hooks/registry_tool.py check-branch --task <id> --branch <branch>`); language rules (English in code, product text in translation files).
 6. **Interface**: Krug's principles (self-explanatory, conventions, hierarchy, obvious clickables, few words) and basic accessibility (labels, contrast, keyboard/focus, touch targets); a usability review exists in `docs/ux/`.
 7. **Tests**: unit tests present and meaningful in the author's scope.
+8. **Unescalated decisions**: any behavior, data, security or UX choice that rests on no spec rule, recorded decision, contract or brief is a **blocking** finding — the author should have asked. Quote it so the orchestrator can put the question to the user.
 
 ## Spec reviews (small team only)
 
 In a small team there is no spec-critic: you also review spec drafts and scenario batches, following `{{KIT_DIR}}/templates/agents/spec-critic.md`, and write `docs/reviews/spec/<task-id>.md` (format: `{{KIT_DIR}}/templates/spec-review.md`).
+
+## When something is unclear
+
+If you cannot judge a point because the spec or a decision is unclear, do not pick an interpretation: list it in your report as a question for the user (context, question, options, recommendation), and give your verdict on the rest.
 
 ## Finishing
 

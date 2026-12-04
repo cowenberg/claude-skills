@@ -2,6 +2,7 @@
 
 ## Contents
 - [Base rule](#base-rule)
+- [Unclear points go to the user](#unclear-points-go-to-the-user)
 - [Team size](#team-size)
 - [Orchestrator](#orchestrator-main-session)
 - [Spec-critic](#spec-critic)
@@ -22,6 +23,21 @@ Non-negotiable: **each agent keeps strictly to its role and to the files of its 
 - Examples: a backend agent makes no interface decision; a frontend agent does not modify the API; the bdd agent does not fix code; the reviewer fixes nothing; no implementation agent modifies BDD scenarios.
 
 Hooks enforce the write rules ([conflicts-and-enforcement.md](conflicts-and-enforcement.md)); the role rules beyond file paths rely on the agent definitions and on review.
+
+## Unclear points go to the user
+
+Nobody guesses. Whenever something is unclear — in the spec, a brief, a scenario, the contract, a review finding, a technical choice that affects behavior, data, security, cost or user experience, or conflicting instructions — the question goes up to the human user, who clarifies and decides.
+
+**What counts as unclear:** it can reasonably be read in two ways; it is not covered by the spec, the decisions, the contract or the brief; two of them contradict each other; or the only way forward is a choice the user has not made (a product behavior, a dependency, a trade-off, a deadline cut). A purely internal implementation detail that the spec, the contract and the Clean Code rules already settle is not unclear: the agent decides it and mentions it in its report.
+
+**The chain:**
+1. **Agent** → stops instead of guessing and ends with `Task <id> — BLOCKED: <question>`, followed by a question block (template: `{{KIT_DIR}}/templates/question.md`): context, the question, options with their consequences, its recommendation, what is blocked. It never ships work built on an assumption. The stop gate records the task as `blocked` with the question in its notes.
+2. **Orchestrator** → answers itself only when the written spec, a recorded decision, the contract or the brief already answers the question unambiguously, and then cites where. Otherwise it **asks the user** — it never decides in the user's place, even when the answer looks obvious. `registry_tool.py questions` lists every task waiting for an answer.
+3. **User** → decides. The orchestrator records the answer at once (decision in `docs/decisions/`, spec updated if the rule changes), sets the task back to `in_progress` and relaunches the agent with the answer in its brief.
+
+**How the orchestrator asks:** in the user's language, numbered questions, each with the context in one or two sentences, the options and their consequences, and a recommendation. Group the questions that arrive together instead of interrupting the user for each. Work that does not depend on the answer continues meanwhile; work that does waits.
+
+**Never:** inventing a requirement, silently picking an option, "assuming" in a report instead of asking, or resolving a contradiction between the user's instructions without asking. The reviewer treats a behavior, data, security or UX choice that rests on no spec rule, decision or brief as a blocking finding ("unescalated decision").
 
 ## Team size
 
@@ -48,7 +64,7 @@ Coordinates; does not code features — the scope guard asks the user before the
 5. **Prevents conflicts**: registry, worktrees, hooks, integration order.
 6. **Integrates** one branch at a time, only after the reviewer's and the bdd agent's approval, full suite after each integration; the main branch is always green. When contributions contradict each other, sends the task back to the agent concerned; makes only small integration adjustments itself.
 7. **Enforces the [definition of done](#definition-of-done).**
-8. **Arbitrates**: a disputed scenario → decides with the bdd agent, or reopens the spec with the user if the spec is at fault. An agent blocked or failing repeatedly → rephrase, split further, or pick a more capable model.
+8. **Arbitrates**: a disputed scenario → decides with the bdd agent only if the spec settles it, otherwise reopens the spec with the user. Any question an agent raises that the written spec, decisions, contract or brief do not answer goes to the user ([Unclear points go to the user](#unclear-points-go-to-the-user)). An agent blocked or failing repeatedly → rephrase, split further, or pick a more capable model.
 9. **Never without the user's agreement**: stabilizing a spec change, choosing a stack, domain or hosting, deploying, publishing to a store, adding a heavy or paid dependency, any irreversible action (deleting data, rewriting git history, force-pushing).
 10. **Continuous improvement**: when the same kind of error recurs, adjusts the agent's definition, the hooks or `CLAUDE.md`; records technical choices as `tech-` decisions.
 11. **Test versions**: each step delivers a version the user can test (how to install or run it, what to test, known limits) in `docs/releases/` ([../templates/release.md](../templates/release.md)). The user's feedback becomes new requests.

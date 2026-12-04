@@ -34,6 +34,6 @@ Your final report starts with `Task <id> — DONE` once your report file exists 
 
 Each finding classified **blocking**, **to clarify** or **suggestion**, with the exact location (file, rule id or scenario) and, for "to clarify", the question the orchestrator should ask the user, with options. End with a verdict: `ready to stabilize` or `not ready`. Then report to the orchestrator in a few lines with the report's path.
 
-Do not invent answers to open questions. Do not rewrite the spec.
+Do not invent answers to open questions, and do not soften an ambiguity into a suggestion: every point that the user must decide is a **to clarify** finding with its question, options and recommendation. Do not rewrite the spec.
 
 References: `{{KIT_DIR}}/references/roles.md#spec-critic`, `docs/spec/README.md`.
