@@ -42,12 +42,13 @@ Read only the files the current step needs:
 | [clean-code.md](${CLAUDE_PLUGIN_ROOT}/shared/references/clean-code.md) | lint, briefs, reviews |
 | [testing.md](${CLAUDE_PLUGIN_ROOT}/shared/references/testing.md) | BDD, differential and concurrency tests |
 | [performance.md](${CLAUDE_PLUGIN_ROOT}/shared/references/performance.md) | budgets, measurements |
+| [colors.md](${CLAUDE_PLUGIN_ROOT}/shared/references/colors.md) | proposing the palette, briefing or reviewing a screen |
 | [documentation.md](${CLAUDE_PLUGIN_ROOT}/shared/references/documentation.md) | spec layout, decisions, CLAUDE.md, releases |
 | [templates/README.md](${CLAUDE_PLUGIN_ROOT}/shared/templates/README.md) | what the bootstrap installs and what to adapt, stack presets |
 
 ## Procedure A — Start a project
 
-1. **Understand.** Read the description. Ask numbered questions with options and a recommendation, always including: any deadline (if close, propose a minimal usable v0 then the rest), the stack of each component if not fixed (for example an API and a web app), hosting constraints, and the modules and surfaces (one backend agent per disjoint module set, one frontend agent per surface). Never choose a stack, domain or hosting without the user's agreement.
+1. **Understand.** Read the description. Ask numbered questions with options and a recommendation, always including: any deadline (if close, propose a minimal usable v0 then the rest), the stack of each component if not fixed (for example an API and a web app), hosting constraints, and the modules and surfaces (one backend agent per disjoint module set, one frontend agent per surface), and, for a product with a user interface, its colors (an existing brand color, or the tone to build the palette from: the palette follows color-wheel harmony and is the user's decision, see [colors.md](${CLAUDE_PLUGIN_ROOT}/shared/references/colors.md)). Never choose a stack, domain or hosting without the user's agreement.
 2. **Risks first.** List the major technical risks; propose a throwaway spike in `spikes/` for each ([workflow.md](${CLAUDE_PLUGIN_ROOT}/shared/references/workflow.md#risks-first)).
 3. **Install** (never copy templates by hand), in the project folder only:
    `<py> "${CLAUDE_PLUGIN_ROOT}/shared/scripts/bootstrap.py" <project> --team full --stack <component>=<preset> --git-init`

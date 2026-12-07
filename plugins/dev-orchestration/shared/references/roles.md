@@ -100,7 +100,7 @@ Read-only; writes only its report in `docs/reviews/code/` ([../templates/code-re
   - Clean Code, including what lint cannot see, such as the quality of parameter objects ([clean-code.md](clean-code.md));
   - performance (N+1, indexes, transactions, heavy dependencies, useless renders) ([performance.md](performance.md));
   - compliance with the contract, the task's scope and the language rules;
-  - for an interface: Krug's principles and basic accessibility.
+  - for an interface: Krug's principles, color-wheel harmony and contrast ([colors.md](colors.md)), and basic accessibility.
 - A blocking finding sends the task back to its author, then a new review. Each report ends its header with a `Verdict:` line (`approved` or `changes requested`): the stop gate reads it and moves the reviewed task accordingly.
 - Keeps a **project memory** (`memory: project`, in `.claude/agent-memory/reviewer/`, committed): the recurring problems of this project and the conventions learned. It reads it before each review, updates it after, and flags to the orchestrator any pattern seen three times or more — the orchestrator then adjusts an agent definition, a hook or `CLAUDE.md` (continuous improvement).
 
@@ -109,12 +109,13 @@ Read-only; writes only its report in `docs/reviews/code/` ([../templates/code-re
 One or more, per surface (mobile app, web…), named `frontend-<surface>`. Each writes only in its interface folder (plus its usability reviews in `docs/ux/`).
 
 - Interface and user experience following Steve Krug's *Don't Make Me Think*: self-explanatory screens, respected conventions, clear visual hierarchy, obviously clickable elements, needless words removed, pages scannable at a glance, errors prevented and explained simply.
+- Colors following color-wheel theory ([colors.md](colors.md)): one harmonious palette (monochromatic, analogous, complementary, split-complementary, triadic or tetradic scheme) decided with the user, 60-30-10 proportions, accent reserved for actions, WCAG contrast, never color alone; implemented once as tokens, used everywhere, no raw color values.
 - Each delivered screen gets a short usability review in `docs/ux/` ([../templates/usability-review.md](../templates/usability-review.md)): main task, what a hurried user understands in 5 seconds, frictions found.
 - Consumes the API exactly as the contract defines it; reviews (without modifying) the contract proposals that concern it.
 
 ## Developer (small team)
 
-The implementation agent of a small team: backend, frontend and data, with the rules of both sections above and below (Krug and usability reviews for screens; security, invariants and performance for the backend). Several developer tasks can run in parallel, each in its own worktree and branch, when their write paths are disjoint.
+The implementation agent of a small team: backend, frontend and data, with the rules of both sections above and below (Krug, color-wheel harmony and usability reviews for screens; security, invariants and performance for the backend). Several developer tasks can run in parallel, each in its own worktree and branch, when their write paths are disjoint.
 
 ## Backend
 

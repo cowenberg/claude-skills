@@ -56,6 +56,7 @@ KIT_FILES = (
     "references/clean-code.md",
     "references/testing.md",
     "references/performance.md",
+    "references/colors.md",
     "references/documentation.md",
     "templates/task-brief.md",
     "templates/question.md",

@@ -40,6 +40,7 @@ Features are split into small, easy tasks with disjoint files, started in parall
 - **Cost tracking**: tokens and time per task, recorded when each agent stops (`registry_tool.py usage`).
 - **Upgrades**: each project records the plugin version; when the plugin is newer, the skill proposes an upgrade that refreshes only the plugin's own files.
 - **Reviewer memory**: the reviewer keeps a project memory of recurring problems, which feeds continuous improvement.
+- **Interfaces**: Steve Krug's *Don't Make Me Think* and color-wheel harmony — one palette (monochromatic, analogous, complementary, split-complementary, triadic or tetradic) decided with you, 60-30-10 proportions, accent reserved for actions, WCAG contrast, colors through tokens only; checked in each usability review and by the reviewer.
 - **Quality rules**: Clean Code with at most 3 parameters and 3 nesting levels (lint configs for Python, JS/TS, Kotlin, Swift, Go, Dart), BDD in two stages, differential tests of "never observable" invariants, concurrency tests, measured performance budgets.
 - **CI** (GitHub Actions): task scope check against the base branch's registry, hook tests, lint, unit, acceptance, differential and performance suites.
 - **Documentation**: short `CLAUDE.md`, spec split by domain, decisions, review reports, usability reviews, test version notes.

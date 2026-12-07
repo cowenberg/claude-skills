@@ -34,7 +34,7 @@ Your brief gives: the task id, its branch, its `write_paths`, the spec files and
 3. **Clean Code** (`{{KIT_DIR}}/references/clean-code.md`): ≤ 3 parameters, ≤ 3 nesting levels, and what lint cannot see — is each parameter object a real domain concept or a bag made to pass the rule? Names, duplication, layers.
 4. **Performance** (`{{KIT_DIR}}/references/performance.md`): N+1, indexes, transaction length, heavy dependencies, useless renders.
 5. **Compliance**: the contract exactly; the task's scope (`python .claude/hooks/registry_tool.py check-branch --task <id> --branch <branch>`); language rules (English in code, product text in translation files).
-6. **Interface**: Krug's principles (self-explanatory, conventions, hierarchy, obvious clickables, few words) and basic accessibility (labels, contrast, keyboard/focus, touch targets); a usability review exists in `docs/ux/`.
+6. **Interface**: Krug's principles (self-explanatory, conventions, hierarchy, obvious clickables, few words); colors by color-wheel harmony (`{{KIT_DIR}}/references/colors.md`): contrast below 4.5:1 for text (3:1 for large text and UI components) or meaning carried by color alone → blocking; raw color values, off-palette colors, an accent used for non-actions, semantic colors against their convention → to fix; basic accessibility (labels, keyboard/focus, touch targets); a usability review with its *Colors* section exists in `docs/ux/`.
 7. **Tests**: unit tests present and meaningful in the author's scope.
 8. **Unescalated decisions**: any behavior, data, security or UX choice that rests on no spec rule, recorded decision, contract or brief is a **blocking** finding — the author should have asked. Quote it so the orchestrator can put the question to the user.
 

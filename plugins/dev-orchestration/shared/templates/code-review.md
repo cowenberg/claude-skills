@@ -31,4 +31,4 @@
 - [ ] Performance: N+1, indexes, transactions, heavy dependencies, useless renders
 - [ ] Contract respected exactly; task scope respected; language rules respected
 - [ ] Unit tests meaningful
-- [ ] Interface: Krug's principles, basic accessibility, usability review present
+- [ ] Interface: Krug's principles, color-wheel harmony (palette tokens only, accent for actions, contrast ≥ 4.5:1, never color alone), basic accessibility, usability review present

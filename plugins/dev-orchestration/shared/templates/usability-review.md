@@ -24,6 +24,14 @@
 - Empty state: {{what is shown, what to do next}}
 - Error cases: {{how they are prevented; message wording}}
 
+## Colors (color-wheel harmony)
+
+- Palette and scheme: {{decision link; monochromatic / analogous / complementary / split-complementary / triadic / tetradic}}
+- Tokens used: {{color-primary, color-accent, color-surface…}} — no raw color value in this screen
+- Accent used for: {{the primary action(s) only}}
+- Contrast of text/background pairs: {{pair — ratio (≥ 4.5:1 text, ≥ 3:1 large text and UI components)}}
+- Color-blindness check: {{meaning never carried by color alone; simulation done}}
+
 ## Accessibility basics
 
 - [ ] Labels on every control · [ ] Contrast · [ ] Focus/keyboard (web) or touch targets (mobile) · [ ] Text from translation files
