@@ -35,7 +35,7 @@ For another printer, another Bambu Studio version or other filaments, save any p
 ```
 Update: see the repository [README](../../README.md#updating-claude-code).
 
-**claude.ai / Claude app**: zip the `plugins/bambu-3mf-projet/skills/bambu-3mf-projet` folder and add it under Settings → Capabilities → Skills.
+**claude.ai / Claude app**: add the `cowenberg/claude-skills` marketplace in claude.ai's plugin settings and install `bambu-3mf-projet` from it; claude.ai then updates it from the marketplace (see the repository [README](../../README.md#installation-claudeai--claude-app)).
 
 ## Using the script directly
 From `plugins/bambu-3mf-projet/` (`python` instead of `python3` on Windows):
