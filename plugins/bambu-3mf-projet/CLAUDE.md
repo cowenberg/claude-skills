@@ -5,7 +5,8 @@ Claude Code plugin that delivers 3D-printable parts as ready-to-print Bambu Stud
 ## Structure
 - `.claude-plugin/plugin.json`: plugin manifest (version).
 - `skills/bambu-3mf-projet/SKILL.md`: the skill (method; size and SHA-256 of the template project).
-- `skills/bambu-3mf-projet/modele_A1.3mf`: the bundled template project.
+- `skills/bambu-3mf-projet/modele_A1.3mf`: the bundled template project (single filament).
+- `tests/fixtures/modele_A1_4slots_02.08.3mf`: a 4-slot template used only by the tests that cover several AMS slots.
 - `skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py`: the script (Python 3 only). Commands: `build`, `check` (slices with Bambu Studio's command line), `audit` (personal data), `make-template`.
 - `tests/test_bambu_3mf.py`: unittest suite; the Bambu Studio slicing test is skipped when Bambu Studio is not installed. There is no CI for now: the tests run locally only.
 - `README.md`: plugin overview and installation.

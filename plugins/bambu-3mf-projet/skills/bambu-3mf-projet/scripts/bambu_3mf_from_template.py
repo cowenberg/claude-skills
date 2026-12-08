@@ -28,7 +28,9 @@ from xml.sax.saxutils import escape
 DEFAULT_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "modele_A1.3mf")
 
 # Fields that may contain personal data.
-MODEL_META = ["Designer", "DesignerUserId", "DesignerCover", "CreationDate", "ModificationDate"]
+MODEL_META = ["Designer", "DesignerUserId", "DesignerCover", "CreationDate", "ModificationDate",
+              # MakerWorld / MakerLab identifiers written by projects generated on MakerWorld
+              "DesignModelId", "DesignRegion", "MakerLab", "MakerLabFileId", "MakerLabRegion", "MakerLabVersion"]
 SETTINGS_KEYS = ["print_host", "print_host_webui", "printhost_apikey", "printhost_user",
                  "printhost_password", "printhost_cafile", "printhost_port"]
 # Settings that belong to the printer or the filaments, never to a single part.

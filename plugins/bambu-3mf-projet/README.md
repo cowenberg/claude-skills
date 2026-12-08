@@ -17,10 +17,11 @@ Bambu Studio only accepts the settings of a 3MF if it contains the complete proj
 - `skills/bambu-3mf-projet/SKILL.md`: the method Claude follows.
 - `skills/bambu-3mf-projet/modele_A1.3mf`: the default template project.
 - `skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py`: the script (Python 3, no dependencies).
+- `tests/fixtures/modele_A1_4slots_02.08.3mf`: the previous template (Bambu Studio 02.08, 4 AMS slots), kept to test multi-slot projects.
 - `tests/test_bambu_3mf.py`: tests (run locally; no CI yet).
 
 ## Default template project
-Bambu Studio 02.08.02.61 · Bambu Lab A1, 0.4 nozzle · textured PEI plate · 4 × Bambu PLA Basic @BBL A1 · 0.16mm Optimal @BBL A1 profile (6 walls, 6/6 solid layers, 40 % gyroid infill, top ironing).
+Bambu Studio 02.09.02.60 · Bambu Lab A1, 0.4 nozzle · textured PEI plate · 1 × Bambu PLA Basic @BBL A1 (white) · 0.20mm Standard @BBL A1 process (2 walls, 5/3 top/bottom solid layers, 15 % grid infill). With a single filament, every part prints from AMS slot 1: for other filaments or several slots, use a template made from your own project (below).
 
 **Finish of every project**: ironing of all top surfaces, 15 % ironing flow, 0.08 mm ironing line spacing. The script applies it whatever the template; it can be changed per project (`--set`) or per part.
 

@@ -11,7 +11,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.join(HERE, os.pardir, "skills", "bambu-3mf-projet")
 SCRIPT = os.path.join(SKILL, "scripts", "bambu_3mf_from_template.py")
 TEMPLATE = os.path.join(SKILL, "modele_A1.3mf")
-TEMPLATE_SHA256 = "e4c6995def922cdec40f6937d40133c291ffbed003aedbbbe005b23454a5f84a"
+TEMPLATE_SHA256 = "375c0d1c7a2b851ca101aff6f63e088ad281b244f2234e6113b1d7e9e2911ead"
+# The default template has a single filament; this older 4-slot template (Bambu Studio 02.08) covers the
+# AMS-slot features: per-part slots, filament swaps and the prime tower.
+FOUR_SLOTS = os.path.join(HERE, "fixtures", "modele_A1_4slots_02.08.3mf")
 
 spec = importlib.util.spec_from_file_location("bambu3mf", SCRIPT)
 bambu3mf = importlib.util.module_from_spec(spec)
@@ -96,7 +99,7 @@ class Bambu3mfTest(unittest.TestCase):
 
     def test_single_part_with_tricky_name(self):
         name = 'Support "A&B" \\1 <x>'
-        out = self.build("single.3mf", "--stl", self.cube, "--name", name, "--extruder", "2",
+        out = self.build("single.3mf", "--stl", self.cube, "--name", name, "--extruder", "2", "--template", FOUR_SLOTS,
                          "--set", "wall_loops=4", "--set", "sparse_infill_density=20%").stdout
         self.assertIn("mesh checks: OK", out)
         files = self.read("single.3mf")
@@ -135,7 +138,7 @@ class Bambu3mfTest(unittest.TestCase):
             {"stl": "cube.stl", "name": "A", "extruder": 1, "settings": {"wall_loops": "2"}},
             {"stl": "cube.stl", "name": "B", "extruder": 3, "settings": {"sparse_infill_density": "80%"}}]}
         dump_json(spec, self.path("parts.json"))
-        self.build("parts.3mf", "--parts", self.path("parts.json"))
+        self.build("parts.3mf", "--parts", self.path("parts.json"), "--template", FOUR_SLOTS)
         files = self.read("parts.3mf")
         self.assert_valid(files)
         ms = files["Metadata/model_settings.config"].decode()
@@ -148,7 +151,7 @@ class Bambu3mfTest(unittest.TestCase):
         spec = {"parts": [{"stl": "cube.stl", "name": "A", "extruder": 1},
                           {"stl": "cube.stl", "name": "B", "extruder": 2}]}
         dump_json(spec, self.path("slots.json"))
-        out = self.build("slots.3mf", "--parts", self.path("slots.json")).stdout
+        out = self.build("slots.3mf", "--parts", self.path("slots.json"), "--template", FOUR_SLOTS).stdout
         self.assertIn("2 AMS slots on one plate", out)
         self.assertIn("prime tower moved", out)
         files = self.read("slots.3mf")
@@ -176,7 +179,8 @@ class Bambu3mfTest(unittest.TestCase):
         cases = [
             (["--stl", self.path("big.stl"), "--name", "b"], "part too large"),
             (["--stl", self.cube, "--name", "x", "--copies", "200"], "do not fit"),
-            (["--stl", self.cube, "--name", "x", "--extruder", "7"], "extruder must be between 1 and 4"),
+            (["--stl", self.cube, "--name", "x", "--extruder", "2"], "extruder must be between 1 and 1"),
+            (["--stl", self.cube, "--name", "x", "--extruder", "7", "--template", FOUR_SLOTS], "extruder must be between 1 and 4"),
             (["--stl", self.cube, "--name", "x", "--set", "foo=1"], "unknown parameter"),
             (["--stl", self.cube, "--name", "x", "--set", "wall_loops=six"], "whole number"),
             (["--stl", self.cube, "--name", "x", "--set", "sparse_infill_density=abc"], "percentage"),
@@ -194,7 +198,8 @@ class Bambu3mfTest(unittest.TestCase):
         with zipfile.ZipFile(TEMPLATE) as z:
             files = {n: z.read(n) for n in z.namelist()}
         files["3D/3dmodel.model"] = files["3D/3dmodel.model"].replace(
-            b'name="DesignerUserId"></metadata>', b'name="DesignerUserId">123456789</metadata>')
+            b'name="DesignerUserId"></metadata>', b'name="DesignerUserId">123456789</metadata>').replace(
+            b'name="MakerLabFileId"></metadata>', b'name="MakerLabFileId">179672828375059715</metadata>')
         ps = json.loads(files["Metadata/project_settings.config"])
         ps["print_host"], ps["printhost_apikey"] = "192.168.1.42", "secret"
         files["Metadata/project_settings.config"] = json.dumps(ps).encode()
@@ -208,7 +213,7 @@ class Bambu3mfTest(unittest.TestCase):
         self.assertIn("no personal data found", self.run_script("audit", TEMPLATE).stdout)
         proc = self.run_script("audit", self.dirty_template(), ok=False)
         self.assertEqual(proc.returncode, 1)
-        for item in ("DesignerUserId", "print_host", "printhost_apikey", "Auxiliaries/notes.txt"):
+        for item in ("DesignerUserId", "MakerLabFileId", "print_host", "printhost_apikey", "Auxiliaries/notes.txt"):
             self.assertIn(item, proc.stdout)
 
     def test_make_template_and_build_from_it(self):
@@ -222,12 +227,17 @@ class Bambu3mfTest(unittest.TestCase):
         self.assert_valid(self.read("from_tpl.3mf"))
 
     @unittest.skipUnless(bambu3mf.find_bambu_studio(), "Bambu Studio not installed")
-    def test_bambu_studio_accepts_the_project(self):
+    def test_bambu_studio_accepts_the_default_template(self):
+        proc = self.run_script("build", self.path("default.3mf"), "--stl", self.cube, "--name", "cube", "--copies", "2")
+        self.assertIn("Bambu Studio check: OK", proc.stdout)
+
+    @unittest.skipUnless(bambu3mf.find_bambu_studio(), "Bambu Studio not installed")
+    def test_bambu_studio_accepts_several_slots(self):
         spec = {"parts": [{"stl": "cube.stl", "name": "A", "settings": {"sparse_infill_density": "10%"}},
                           {"stl": "cube.stl", "name": "B", "extruder": 2, "settings": {"sparse_infill_density": "80%"}}]}
         dump_json(spec, self.path("check.json"))
         proc = self.run_script("build", self.path("checked.3mf"), "--parts", self.path("check.json"),
-                               "--set", "wall_loops=3")
+                               "--set", "wall_loops=3", "--template", FOUR_SLOTS)
         self.assertIn("Bambu Studio check: OK", proc.stdout)
         grams = [float(g) for g in re.findall(r"slot \d+: ([\d.]+) g", proc.stdout)]
         self.assertEqual(len(grams), 2)
