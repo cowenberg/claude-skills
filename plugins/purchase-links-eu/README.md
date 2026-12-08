@@ -28,7 +28,7 @@ Reference files: [`amazon.md`](skills/purchase-links-eu/references/amazon.md), [
 /plugin install purchase-links-eu@claude-skills
 ```
 
-**claude.ai / Claude desktop**: zip the [`skills/purchase-links-eu`](skills/purchase-links-eu) folder and upload it under *Settings → Capabilities → Skills*.
+**claude.ai / Claude desktop**: add the `cowenberg/claude-skills` marketplace in claude.ai's plugin settings and install `purchase-links-eu` from it; claude.ai then updates it from the marketplace (see the repository [README](../../README.md#installation-claudeai--claude-app)).
 
 ## Usage
 

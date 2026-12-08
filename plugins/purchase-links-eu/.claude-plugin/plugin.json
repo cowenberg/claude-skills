@@ -1,6 +1,6 @@
 {
   "name": "purchase-links-eu",
-  "version": "5.1.0",
+  "version": "5.1.1",
   "description": "[Work in progress] Whenever Claude recommends a product, it gives verified links (5 by default) to trustworthy European shops, Amazon's European storefronts included, that deliver to the user's country, with a comparison of price, shipping cost and total.",
   "author": { "name": "cowenberg" },
   "homepage": "https://github.com/cowenberg/claude-skills/tree/main/plugins/purchase-links-eu",
