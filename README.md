@@ -40,7 +40,7 @@ Then, to update the installed plugins: run `/plugin`, open the **Marketplaces** 
 **Automatic updates**: off by default for third-party marketplaces such as this one. To turn them on, run `/plugin`, open the **Marketplaces** tab, select `claude-skills` and enable auto-update. Claude Code then checks for updates in the background during interactive sessions.
 
 ## Installation (claude.ai / Claude app)
-Zip the `plugins/<plugin>/skills/<skill>` folder and add it under Settings → Capabilities → Skills. To update, replace the skill with a zip of the new version.
+Add the `cowenberg/claude-skills` marketplace in claude.ai's plugin settings, then install the plugins you want from it. There is nothing to upload: claude.ai updates the installed plugins from the marketplace once a new version is published on `main`.
 
 ## License
 MIT, see [LICENSE](LICENSE).
