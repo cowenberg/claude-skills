@@ -23,11 +23,13 @@ Below, `SCRIPT` stands for `<skill directory>/scripts/bambu_3mf_from_template.py
 1. Model each part and export it as STL **in its print orientation** (largest flat face on the bed, no overhangs: e.g. counterbores open upwards, never on the ceiling of a counterbore). Prefer exact facets (OpenSCAD, CadQuery…) to marching cubes: closed and light mesh.
 2. Filament and AMS slot: the default template has **a single filament** (slot 1, white Bambu PLA Basic), so with it every part prints from slot 1 and `--extruder` must be 1. When the user wants another filament, another colour or several AMS slots, ask them to save any project in Bambu Studio with their AMS filaments loaded, turn it into a template with `make-template` (see "Other commands") and build with `--template`; then ask which slot holds each filament, unless they already said.
 3. Build:
-   - One part: `python3 SCRIPT build OUTPUT.3mf --stl PART.stl --name NAME --set wall_loops=6` (add `--extruder N` with a template that has several slots)
+   - One part: `python3 SCRIPT build OUTPUT.3mf --stl PART.stl --name NAME --cover-title "TITLE" --cover-tags "tag1, tag2, tag3" --set wall_loops=6` (add `--extruder N` with a template that has several slots)
+   - MakerWorld cover text (required): `--cover-title` is an **English** title that says what the model is and what it is for, in a few words (about 30 to 60 characters, e.g. `Desk Cable Grommet - 80 mm Hole Cover`); `--cover-tags` is 3 to 8 short **English** tags, comma-separated, that someone would search for on MakerWorld (e.g. `desk, cable management, grommet, office`). Both are drawn on the two MakerWorld covers. With `PARTS.json`, put them in `"cover": {"title": "...", "tags": ["...", "..."]}`.
    - Several copies with the same settings: add `--copies N` (named `NAME-1`, `NAME-2`…).
    - Several parts, or copies with **different settings or slots** (slots other than 1 need a template with several filaments): write a `PARTS.json` and run `python3 SCRIPT build OUTPUT.3mf --parts PARTS.json`:
      ```json
-     {"settings": {"layer_height": "0.2"},
+     {"cover": {"title": "Wall Bracket Set - Light and Strong", "tags": ["wall mount", "bracket", "shelf"]},
+      "settings": {"layer_height": "0.2"},
       "parts": [
         {"stl": "bracket.stl", "name": "bracket-light", "extruder": 1, "settings": {"wall_loops": "2", "sparse_infill_density": "15%"}},
         {"stl": "bracket.stl", "name": "bracket-strong", "extruder": 3, "settings": {"wall_loops": "6", "sparse_infill_density": "60%"}},
@@ -35,7 +37,7 @@ Below, `SCRIPT` stands for `<skill directory>/scripts/bambu_3mf_from_template.py
       ]}
      ```
      `stl` paths are relative to the JSON file. Top-level `settings` (and `--set`) apply to the whole project; a part's `settings` apply to that part only (print settings such as walls, infill, layer height, ironing, supports; printer and filament settings are project-wide). Every part entry can have `copies`.
-   - Options: `--template OTHER.3mf` (user's template), `--spacing MM` (gap between parts, default 10), `--title`, `--no-thumbnail`, `--no-check`, `--no-extras` (only when the user does not want the files listed in step 5).
+   - Options: `--template OTHER.3mf` (user's template), `--spacing MM` (gap between parts, default 10), `--title`, `--no-thumbnail`, `--no-check`, `--no-extras` (only when the user does not want the files listed in step 5), `--font FONT.ttf` (cover text font; a system font is found automatically: Segoe UI or Arial on Windows, Arial on macOS, DejaVu Sans on Linux).
    - Default finish: every project gets ironing of all top surfaces at 15 % flow and 0.08 mm line spacing (see "Reference settings"); it shows in `project settings changed`.
    - Settings must be keys that already exist in the template's project settings, with a value of the same kind (whole number, number, percentage); the script refuses anything else. Useful keys: `layer_height`, `wall_loops`, `top_shell_layers`, `bottom_shell_layers`, `sparse_infill_density` (e.g. `40%`), `sparse_infill_pattern` (e.g. `gyroid`), `ironing_type` (`no ironing` / `top` / `topmost` / `solid`), `enable_support` (`0`/`1`), `brim_type`.
 4. Read the script output:
@@ -49,7 +51,7 @@ Below, `SCRIPT` stands for `<skill directory>/scripts/bambu_3mf_from_template.py
    - `OUTPUT.3mf`: the ready-to-print Bambu Studio project;
    - the STL of each part: `OUTPUT.stl`, or `OUTPUT-<part>.stl` with several different parts (as printed, lowest point at z = 0);
    - `OUTPUT-render.png` (1600 x 1600): a render of the model;
-   - `OUTPUT-makerworld-3x4.png` (1200 x 1600) and `OUTPUT-makerworld-4x3.png` (1600 x 1200): the cover images for MakerWorld.
+   - `OUTPUT-makerworld-3x4.png` (1200 x 1600) and `OUTPUT-makerworld-4x3.png` (1600 x 1200): the cover images for MakerWorld, with the English title at the top and the tags at the bottom. Give the user the same title and tags as text too, ready to paste into MakerWorld.
    Send them all to the user (with SendUserFile if available, otherwise by giving their paths), with the list of parts, their slots and own settings, and, if useful, the OpenSCAD source. Remind them to check the slicing before printing, and that the images are renders: MakerWorld may require photos of the real print for the cover.
 
 ## Other commands

@@ -8,7 +8,8 @@ Commands:
       when Bambu Studio is installed, slices the result to confirm it is accepted (--no-check to skip).
       Next to OUTPUT.3mf it also writes (unless --no-extras): the STL of each part (OUTPUT.stl, or
       OUTPUT-<part>.stl with several parts), a render (OUTPUT-render.png, 1600 x 1600) and the
-      MakerWorld covers OUTPUT-makerworld-4x3.png (1600 x 1200) and OUTPUT-makerworld-3x4.png (1200 x 1600).
+      MakerWorld covers OUTPUT-makerworld-4x3.png (1600 x 1200) and OUTPUT-makerworld-3x4.png (1200 x 1600),
+      with the English title (--cover-title) and tags (--cover-tags) drawn on them.
   check PROJECT.3mf
       Slice a project with Bambu Studio (command line) and report time, filament and errors.
   audit PROJECT.3mf
@@ -18,7 +19,8 @@ Commands:
       results, attachments and personal data removed; printer, filaments and settings kept.
 
 PARTS.json:
-  {"settings": {"layer_height": "0.2"},                      # optional, whole project
+  {"cover": {"title": "Desk Cable Grommet", "tags": ["desk", "cable management"]},  # MakerWorld covers
+   "settings": {"layer_height": "0.2"},                      # optional, whole project
    "parts": [{"stl": "a.stl", "name": "A", "copies": 1,      # stl is relative to the JSON file
               "extruder": 1, "settings": {"wall_loops": "3"}}]}  # settings: this part only
 
@@ -411,8 +413,9 @@ def downscale(src, sw, sh, s):
     return tw, th, out
 
 
-def compose(img, iw, ih, cw, ch, background):
-    """Centre img on a cw x ch canvas: a vertical gradient (top, bottom RGB) or transparent (None)."""
+def compose(img, iw, ih, cw, ch, background, box=None):
+    """Centre img in box (x, y, w, h; default: whole canvas) on a cw x ch canvas with a vertical gradient
+    (top, bottom RGB) or transparent (None)."""
     canvas = bytearray(cw * ch * 4)
     if background:
         (r0, g0, b0), (r1, g1, b1) = background
@@ -420,7 +423,8 @@ def compose(img, iw, ih, cw, ch, background):
             f = y / max(ch - 1, 1)
             canvas[y * cw * 4:(y + 1) * cw * 4] = bytes((int(r0 + (r1 - r0) * f), int(g0 + (g1 - g0) * f),
                                                          int(b0 + (b1 - b0) * f), 255)) * cw
-    ox, oy = (cw - iw) // 2, (ch - ih) // 2
+    bx, by, bw, bh = box or (0, 0, cw, ch)
+    ox, oy = bx + (bw - iw) // 2, by + (bh - ih) // 2
     for y in range(ih):
         for x in range(iw):
             k = (y * iw + x) * 4
@@ -435,8 +439,350 @@ def compose(img, iw, ih, cw, ch, background):
     return canvas
 
 
-def make_images(parts, colours, thumbnails=True, extras=True):
-    """PNG files: 3MF thumbnails (Metadata/...) and, with extras, the render and the MakerWorld covers."""
+# ---------------------------------------------------------------- text (TrueType fonts, pure Python)
+
+FONT_CANDIDATES = {
+    "bold": [r"C:\Windows\Fonts\segoeuib.ttf", r"C:\Windows\Fonts\arialbd.ttf",
+             "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/Library/Fonts/Arial Bold.ttf",
+             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+             "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
+             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"],
+    "regular": [r"C:\Windows\Fonts\segoeui.ttf", r"C:\Windows\Fonts\arial.ttf",
+                "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
+                "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"],
+}
+
+
+class Font:
+    """Minimal TrueType reader: cmap (formats 4 and 12), hmtx, simple and composite glyf outlines."""
+
+    def __init__(self, path):
+        d = self.d = open(path, "rb").read()
+        base = struct.unpack(">I", d[12:16])[0] if d[:4] == b"ttcf" else 0  # first font of a collection
+        self.tables = {}
+        for i in range(struct.unpack(">H", d[base + 4:base + 6])[0]):
+            tag, _, off, length = struct.unpack(">4sIII", d[base + 12 + 16 * i:base + 28 + 16 * i])
+            self.tables[tag.decode("latin-1")] = off
+        if "glyf" not in self.tables:
+            raise ValueError(f"{path}: no TrueType outlines")
+        head, hhea = self.tables["head"], self.tables["hhea"]
+        self.upem = self.u16(head + 18)
+        self.long_loca = self.s16(head + 50) == 1
+        self.ascent, self.descent = self.s16(hhea + 4), self.s16(hhea + 6)
+        self.n_hmetrics = self.u16(hhea + 34)
+        self.cmap = self.read_cmap()
+
+    def u16(self, o):
+        return struct.unpack(">H", self.d[o:o + 2])[0]
+
+    def s16(self, o):
+        return struct.unpack(">h", self.d[o:o + 2])[0]
+
+    def read_cmap(self):
+        c = self.tables["cmap"]
+        subs = {}
+        for i in range(self.u16(c + 2)):
+            plat, enc, off = struct.unpack(">HHI", self.d[c + 4 + 8 * i:c + 12 + 8 * i])
+            subs[(plat, enc)] = c + off
+        for key in ((3, 10), (0, 4), (3, 1), (0, 3), (0, 1), (0, 0)):
+            if key not in subs:
+                continue
+            o = subs[key]
+            fmt = self.u16(o)
+            if fmt == 12:
+                groups = {}
+                for g in range(struct.unpack(">I", self.d[o + 12:o + 16])[0]):
+                    a, b, gid = struct.unpack(">III", self.d[o + 16 + 12 * g:o + 28 + 12 * g])
+                    groups[(a, b)] = gid
+                return ("12", groups)
+            if fmt == 4:
+                return ("4", o)
+        return ("none", None)
+
+    def glyph_index(self, cp):
+        kind, data = self.cmap
+        if kind == "12":
+            for (a, b), gid in data.items():
+                if a <= cp <= b:
+                    return gid + cp - a
+            return 0
+        if kind != "4" or cp > 0xFFFF:
+            return 0
+        o = data
+        segx2 = self.u16(o + 6)
+        ends, starts, deltas, ranges = o + 14, o + 16 + segx2, o + 16 + 2 * segx2, o + 16 + 3 * segx2
+        for s in range(segx2 // 2):
+            if self.u16(ends + 2 * s) >= cp:
+                if self.u16(starts + 2 * s) > cp:
+                    return 0
+                ro = self.u16(ranges + 2 * s)
+                if ro == 0:
+                    return (cp + self.s16(deltas + 2 * s)) & 0xFFFF
+                g = self.u16(ranges + 2 * s + ro + 2 * (cp - self.u16(starts + 2 * s)))
+                return (g + self.s16(deltas + 2 * s)) & 0xFFFF if g else 0
+        return 0
+
+    def advance(self, gid):
+        hm = self.tables["hmtx"]
+        return self.u16(hm + 4 * min(gid, self.n_hmetrics - 1))
+
+    def glyph_offset(self, gid):
+        loca = self.tables["loca"]
+        if self.long_loca:
+            a, b = struct.unpack(">II", self.d[loca + 4 * gid:loca + 4 * gid + 8])
+        else:
+            a, b = (2 * v for v in struct.unpack(">HH", self.d[loca + 2 * gid:loca + 2 * gid + 4]))
+        return self.tables["glyf"] + a, b - a
+
+    def contours(self, gid, depth=0):
+        """Closed polylines of a glyph in font units (quadratic curves flattened)."""
+        o, length = self.glyph_offset(gid)
+        if length == 0 or depth > 8:
+            return []
+        n = self.s16(o)
+        if n < 0:  # composite glyph
+            out, p = [], o + 10
+            while True:
+                flags, sub = self.u16(p), self.u16(p + 2)
+                p += 4
+                if flags & 1:
+                    dx, dy = struct.unpack(">hh", self.d[p:p + 4])
+                    p += 4
+                else:
+                    dx, dy = struct.unpack(">bb", self.d[p:p + 2])
+                    p += 2
+                if not flags & 2:
+                    dx = dy = 0
+                a, b, c, e = 1.0, 0.0, 0.0, 1.0
+                if flags & 8:
+                    a = e = self.s16(p) / 16384
+                    p += 2
+                elif flags & 0x40:
+                    a, e = self.s16(p) / 16384, self.s16(p + 2) / 16384
+                    p += 4
+                elif flags & 0x80:
+                    a, b, c, e = (self.s16(p + 2 * k) / 16384 for k in range(4))
+                    p += 8
+                for poly in self.contours(sub, depth + 1):
+                    out.append([(x * a + y * c + dx, x * b + y * e + dy) for x, y in poly])
+                if not flags & 0x20:
+                    return out
+        ends = [self.u16(o + 10 + 2 * i) for i in range(n)]
+        npts = ends[-1] + 1 if ends else 0
+        p = o + 10 + 2 * n
+        p += 2 + self.u16(p)
+        flags = []
+        while len(flags) < npts:
+            f = self.d[p]
+            p += 1
+            flags.append(f)
+            if f & 8:
+                flags += [f] * self.d[p]
+                p += 1
+        flags = flags[:npts]
+        coords = []
+        for short, same in ((2, 16), (4, 32)):
+            v, vals = 0, []
+            for f in flags:
+                if f & short:
+                    delta = self.d[p]
+                    p += 1
+                    v += delta if f & same else -delta
+                elif not f & same:
+                    v += self.s16(p)
+                    p += 2
+                vals.append(v)
+            coords.append(vals)
+        pts = [(coords[0][i], coords[1][i], flags[i] & 1) for i in range(npts)]
+        out, first = [], 0
+        for end in ends:
+            out.append(self.flatten(pts[first:end + 1]))
+            first = end + 1
+        return out
+
+    @staticmethod
+    def flatten(c):
+        if not c:
+            return []
+        if not c[0][2]:  # start on an on-curve point
+            k = next((i for i, q in enumerate(c) if q[2]), None)
+            c = c[k:] + c[:k] if k is not None else [((c[0][0] + c[-1][0]) / 2, (c[0][1] + c[-1][1]) / 2, 1)] + c
+        poly, prev, ctrl = [(c[0][0], c[0][1])], c[0], None
+        for q in c[1:] + [c[0]]:
+            if q[2]:
+                if ctrl:
+                    for s in range(1, 7):
+                        t = s / 6
+                        poly.append(((1 - t) ** 2 * prev[0] + 2 * (1 - t) * t * ctrl[0] + t * t * q[0],
+                                     (1 - t) ** 2 * prev[1] + 2 * (1 - t) * t * ctrl[1] + t * t * q[1]))
+                else:
+                    poly.append((q[0], q[1]))
+                prev, ctrl = q, None
+            elif ctrl:
+                mid = ((ctrl[0] + q[0]) / 2, (ctrl[1] + q[1]) / 2, 1)
+                for s in range(1, 7):
+                    t = s / 6
+                    poly.append(((1 - t) ** 2 * prev[0] + 2 * (1 - t) * t * ctrl[0] + t * t * mid[0],
+                                 (1 - t) ** 2 * prev[1] + 2 * (1 - t) * t * ctrl[1] + t * t * mid[1]))
+                prev, ctrl = mid, q
+            else:
+                ctrl = q
+        return poly
+
+    def width(self, text, size):
+        return sum(self.advance(self.glyph_index(ord(ch))) for ch in text) * size / self.upem
+
+    def missing(self, text):
+        return sorted({ch for ch in text if ch.strip() and not self.glyph_index(ord(ch))})
+
+
+def find_fonts(path=None):
+    """(bold, regular) fonts; `path` forces one font for both."""
+    if path:
+        f = Font(path)
+        return f, f
+    found = {}
+    for style, paths in FONT_CANDIDATES.items():
+        for cand in paths:
+            if os.path.isfile(cand):
+                try:
+                    found[style] = Font(cand)
+                    break
+                except (ValueError, OSError, struct.error):
+                    continue
+    if not found:
+        return None
+    return found.get("bold") or found["regular"], found.get("regular") or found["bold"]
+
+
+def blend(canvas, cw, x, y, rgb, alpha):
+    j = (y * cw + x) * 4
+    if alpha >= 255:
+        canvas[j:j + 3] = bytes(rgb)
+    elif alpha > 0:
+        canvas[j:j + 3] = bytes(int(rgb[c] * alpha / 255 + canvas[j + c] * (255 - alpha) / 255) for c in range(3))
+
+
+def draw_text(canvas, cw, ch, font, text, x, baseline, size, rgb, ss=3):
+    """Anti-aliased text (non-zero fill, ss x ss supersampling); returns the advance in pixels."""
+    scale, edges, pen = size / font.upem, [], 0.0
+    for c in text:
+        gid = font.glyph_index(ord(c))
+        for poly in font.contours(gid):
+            pts = [(x + pen + px * scale, baseline - py * scale) for px, py in poly]
+            for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+                if y0 != y1:
+                    edges.append((x0, y0, x1, y1, 1 if y1 > y0 else -1))
+        pen += font.advance(gid) * scale
+    if not edges:
+        return pen
+    top = max(0, int(min(min(e[1], e[3]) for e in edges)))
+    bottom = min(ch - 1, int(max(max(e[1], e[3]) for e in edges)) + 1)
+    left = max(0, int(min(min(e[0], e[2]) for e in edges)))
+    right = min(cw - 1, int(max(max(e[0], e[2]) for e in edges)) + 1)
+    w = right - left + 1
+    for py in range(top, bottom + 1):
+        cover = [0] * (w * ss)
+        for sub in range(ss):
+            yc = py + (sub + 0.5) / ss
+            xs = []
+            for x0, y0, x1, y1, d in edges:
+                if (y0 <= yc < y1) or (y1 <= yc < y0):
+                    xs.append((x0 + (yc - y0) * (x1 - x0) / (y1 - y0), d))
+            xs.sort()
+            wind = 0
+            for k, (xc, d) in enumerate(xs):
+                before = wind
+                wind += d
+                if before == 0 and wind != 0:
+                    start = xc
+                elif before != 0 and wind == 0:
+                    a = max(0, int(round((start - left) * ss)))
+                    b = min(w * ss, int(round((xc - left) * ss)))
+                    for i in range(a, b):
+                        cover[i] += 1
+        for px in range(w):
+            s = sum(cover[px * ss:(px + 1) * ss])
+            if s:
+                blend(canvas, cw, left + px, py, rgb, 255 * s // (ss * ss))
+    return pen
+
+
+def fill_round_rect(canvas, cw, ch, x0, y0, x1, y1, r, rgb, alpha):
+    for y in range(max(0, int(y0)), min(ch, int(y1))):
+        dy = max(y0 + r - (y + 0.5), (y + 0.5) - (y1 - r), 0)
+        inset = r - math.sqrt(max(r * r - dy * dy, 0)) if dy else 0
+        for x in range(max(0, int(x0 + inset)), min(cw, int(x1 - inset))):
+            blend(canvas, cw, x, y, rgb, alpha)
+
+
+def wrap(font, text, size, max_width):
+    lines, cur = [], ""
+    for word in text.split():
+        trial = f"{cur} {word}".strip()
+        if cur and font.width(trial, size) > max_width:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = trial
+    return lines + ([cur] if cur else [])
+
+
+def cover_layout(fonts, cw, ch, title, tags):
+    """Title lines and tag rows that fit the canvas, with their font sizes and the free box for the model."""
+    bold, regular = fonts
+    margin = round(0.055 * min(cw, ch))
+    size = round(0.062 * cw)
+    while True:
+        lines = wrap(bold, title, size, cw - 2 * margin)
+        if len(lines) <= 2 and all(bold.width(l, size) <= cw - 2 * margin for l in lines) or size <= 24:
+            break
+        size -= 2
+    tsize = max(18, round(size * 0.45))
+    pad, gap, chip_h = round(tsize * 0.7), round(tsize * 0.55), round(tsize * 1.9)
+    rows, cur, cur_w = [], [], 0
+    for tag in tags:
+        wtag = regular.width(tag, tsize) + 2 * pad
+        if cur and cur_w + gap + wtag > cw - 2 * margin:
+            rows.append(cur)
+            cur, cur_w = [], 0
+        cur.append((tag, wtag))
+        cur_w += (gap if cur_w else 0) + wtag
+    if cur:
+        rows.append(cur)
+    title_h = round(len(lines) * size * 1.18)
+    tags_h = len(rows) * chip_h + max(len(rows) - 1, 0) * gap
+    box = (margin, margin + title_h + margin // 2, cw - 2 * margin, ch - 2 * margin - title_h - tags_h - margin)
+    return lines, size, rows, tsize, pad, gap, chip_h, margin, title_h, box
+
+
+def draw_cover_text(canvas, cw, ch, fonts, layout_info, dark_background):
+    lines, size, rows, tsize, pad, gap, chip_h, margin, title_h, _ = layout_info
+    bold, regular = fonts
+    ink = (245, 246, 248) if dark_background else (28, 32, 38)
+    chip_rgb, chip_alpha = ((255, 255, 255), 38) if dark_background else ((20, 24, 30), 24)
+    y = margin
+    for line in lines:
+        baseline = y + size * bold.ascent / (bold.ascent - bold.descent) * 1.0
+        draw_text(canvas, cw, ch, bold, line, (cw - bold.width(line, size)) / 2, baseline, size, ink)
+        y += size * 1.18
+    y = ch - margin - len(rows) * chip_h - max(len(rows) - 1, 0) * gap
+    for row in rows:
+        total = sum(wt for _, wt in row) + gap * (len(row) - 1)
+        x = (cw - total) / 2
+        for tag, wt in row:
+            fill_round_rect(canvas, cw, ch, x, y, x + wt, y + chip_h, chip_h / 2, chip_rgb, chip_alpha)
+            baseline = y + chip_h / 2 + tsize * 0.35
+            draw_text(canvas, cw, ch, regular, tag, x + pad, baseline, tsize, ink)
+            x += wt + gap
+        y += chip_h + gap
+
+
+def make_images(parts, colours, thumbnails=True, extras=True, cover=None):
+    """PNG files: 3MF thumbnails (Metadata/...) and, with extras, the render and the MakerWorld covers.
+    cover: {"title": str, "tags": [str], "fonts": (bold, regular)} - drawn on the MakerWorld covers."""
     if not (thumbnails or extras) or sum(len(p["faces"]) for p in parts) > MAX_RENDER_FACES:
         return {}
     tris = project(parts, colours)
@@ -444,21 +790,33 @@ def make_images(parts, colours, thumbnails=True, extras=True):
         return {}
     sw, sh, src = rasterize(tris, SOURCE_LONG_SIDE if extras else 520)
     lum = sum(0.3 * r + 0.59 * g + 0.11 * b for r, g, b in (part_colour(colours, p["extruder"]) for p in parts)) / len(parts) / 255
-    background = ((58, 63, 71), (24, 27, 31)) if lum > 0.55 else ((244, 246, 249), (210, 215, 222))
-    out = {}
-    targets = []
+    dark = lum > 0.55
+    background = ((58, 63, 71), (24, 27, 31)) if dark else ((244, 246, 249), (210, 215, 222))
+    # targets: name -> (canvas size, model box (x, y, w, h), fill of the box, background, cover text layout)
+    targets = {}
     if extras:
-        targets += [(name, size, COVER_FILL, background) for name, size in IMAGE_SIZES.items()]
+        for name, (cw, ch) in IMAGE_SIZES.items():
+            info = None
+            box = (0, 0, cw, ch)
+            if name.startswith("makerworld") and cover:
+                info = cover_layout(cover["fonts"], cw, ch, cover["title"], cover["tags"])
+                box = info[-1]
+            targets[name] = ((cw, ch), box, COVER_FILL if info is None else 0.94, background, info)
     if thumbnails:
-        targets += [("Metadata/plate_1.png", (256, 256), 0.9, None), ("Metadata/plate_1_small.png", (128, 128), 0.9, None)]
+        for name, s in (("Metadata/plate_1.png", 256), ("Metadata/plate_1_small.png", 128)):
+            targets[name] = ((s, s), (0, 0, s, s), 0.9, None, None)
     # Scale the source once to the largest target, then derive the smaller ones from it.
-    scales = {name: min(fill * cw / sw, fill * ch / sh, 1.0) for name, (cw, ch), fill, _ in targets}
+    scales = {name: min(fill * box[2] / sw, fill * box[3] / sh, 1.0) for name, (_, box, fill, _, _) in targets.items()}
     top = max(scales.values())
     bw, bh, big = downscale(src, sw, sh, top)
-    for name, (cw, ch), fill, bg in targets:
+    out = {}
+    for name, ((cw, ch), box, fill, bg, info) in targets.items():
         s = scales[name] / top
         iw, ih, img = (bw, bh, big) if s >= 0.999 else downscale(big, bw, bh, s)
-        out[name] = png(cw, ch, compose(img, iw, ih, cw, ch, bg))
+        canvas = compose(img, iw, ih, cw, ch, bg, box)
+        if info is not None:
+            draw_cover_text(canvas, cw, ch, cover["fonts"], info, dark)
+        out[name] = png(cw, ch, canvas)
     return out
 
 
@@ -730,6 +1088,28 @@ def cmd_build(a):
         entries = [{"stl": a.stl, "name": a.name, "copies": a.copies, "extruder": a.extruder}]
     global_settings.update(parse_set(a.set))
     apply_settings(ps, global_settings)
+
+    # MakerWorld covers: an English title explaining the model and a few tags, drawn on both covers.
+    cover = None
+    if not a.no_extras:
+        spec_cover = (spec.get("cover") or {}) if a.parts else {}
+        title_text = (a.cover_title or spec_cover.get("title") or "").strip()
+        tags = [s.strip() for s in (a.cover_tags.split(",") if a.cover_tags else spec_cover.get("tags") or []) if s.strip()]
+        if not title_text or not tags:
+            fail("the MakerWorld covers need an English title and tags: --cover-title \"...\" --cover-tags \"tag1, tag2\" "
+                 "(or \"cover\": {\"title\": ..., \"tags\": [...]} in PARTS.json), or --no-extras")
+        if len(tags) > 8:
+            fail(f"{len(tags)} cover tags: keep at most 8 so that they stay readable")
+        try:
+            fonts = find_fonts(a.font)
+        except (OSError, ValueError, struct.error) as e:
+            fail(f"cannot read the font: {e}")
+        if not fonts:
+            fail("no TrueType font found for the cover text: pass --font PATH.ttf (or --no-extras)")
+        missing = sorted(set(fonts[0].missing(title_text)) | set(fonts[1].missing(" ".join(tags))))
+        if missing:
+            fail(f"the cover font has no glyph for: {' '.join(missing)}")
+        cover = {"title": title_text, "tags": tags, "fonts": fonts}
     supports_on = ps.get("enable_support") in ("1", ["1"])
 
     parts, meshes = [], {}
@@ -796,7 +1176,8 @@ def cmd_build(a):
         keys = set(filter(None, d[0].split(";"))) | {k for k in global_settings if not k.startswith(NOT_PER_PART)}
         d[0] = ";".join(sorted(keys))
     title = a.title or parts[0]["name"]
-    images = make_images(parts, filament_colours(ps), thumbnails=not a.no_thumbnail, extras=not a.no_extras)
+    images = make_images(parts, filament_colours(ps), thumbnails=not a.no_thumbnail, extras=not a.no_extras,
+                         cover=cover)
     written = write_project(template, parts, ps, a.out, title, images)
 
     # Files delivered with the project: the STL of each part and the images for MakerWorld.
@@ -899,6 +1280,9 @@ def main():
     b.add_argument("--title", help="project title (default: first part name)")
     b.add_argument("--spacing", type=float, default=10.0, help="gap between parts in mm (default 10)")
     b.add_argument("--no-thumbnail", action="store_true", help="do not add a thumbnail to the project")
+    b.add_argument("--cover-title", help="English title explaining the model, drawn on the MakerWorld covers")
+    b.add_argument("--cover-tags", help="comma-separated English tags drawn on the MakerWorld covers (at most 8)")
+    b.add_argument("--font", help="TrueType font (.ttf) for the cover text (default: a system font)")
     b.add_argument("--no-extras", action="store_true",
                    help="do not write the STL files, the render and the MakerWorld images next to OUTPUT.3mf")
     b.add_argument("--no-check", action="store_true", help="do not slice the result with Bambu Studio")

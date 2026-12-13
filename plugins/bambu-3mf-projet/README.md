@@ -7,7 +7,7 @@ Skill for Claude: deliver 3D-printable parts as a **ready-to-print Bambu Studio 
 Bambu Studio only accepts the settings of a 3MF if it contains the complete project configuration (printer, filaments, profile, ~580 parameters) in the format of its version. Otherwise it loads the geometry only. The skill therefore starts from a real Bambu Studio project (bundled, without any part or personal data) and adds the parts, their AMS slots and the requested settings.
 
 ## What the script does
-- **build**: one STL, `--copies N` of it, or a `PARTS.json` listing several parts with their own settings and slots; lays them out on the plate; adds a thumbnail. Next to the project it also writes the STL of each part, a render (1600 x 1600) and two MakerWorld cover images, 3:4 (1200 x 1600) and 4:3 (1600 x 1200), rendered in the filament colours (`--no-extras` to skip).
+- **build**: one STL, `--copies N` of it, or a `PARTS.json` listing several parts with their own settings and slots; lays them out on the plate; adds a thumbnail. Next to the project it also writes the STL of each part, a render (1600 x 1600) and two MakerWorld cover images, 3:4 (1200 x 1600) and 4:3 (1600 x 1200), rendered in the filament colours, with an English title (`--cover-title`) and tags (`--cover-tags`) drawn on them in a system TrueType font (`--no-extras` to skip).
 - **Checks before writing**: closed mesh, part size against the build volume, overhangs steeper than 45°, contact area with the plate, tall parts on a small base, suspicious units, inverted normals, and the type of every setting value.
 - **check**: when Bambu Studio is installed, slices the project with its command line to confirm it is accepted and that the settings were applied, and reports print time and filament per slot.
 - **audit**: lists personal data in any .3mf.
@@ -40,7 +40,7 @@ Update: see the repository [README](../../README.md#updating-claude-code).
 ## Using the script directly
 From `plugins/bambu-3mf-projet/` (`python` instead of `python3` on Windows):
 ```
-python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py build part.3mf --stl part.stl --name part --extruder 1 --set wall_loops=4
+python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py build part.3mf --stl part.stl --name part --cover-title "Part Title in English" --cover-tags "tag1, tag2, tag3" --set wall_loops=4
 python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py build parts.3mf --parts parts.json
 python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py check part.3mf
 python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py audit my_project.3mf

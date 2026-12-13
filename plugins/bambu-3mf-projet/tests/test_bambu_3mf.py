@@ -15,6 +15,7 @@ TEMPLATE_SHA256 = "375c0d1c7a2b851ca101aff6f63e088ad281b244f2234e6113b1d7e9e2911
 # The default template has a single filament; this older 4-slot template (Bambu Studio 02.08) covers the
 # AMS-slot features: per-part slots, filament swaps and the prime tower.
 FOUR_SLOTS = os.path.join(HERE, "fixtures", "modele_A1_4slots_02.08.3mf")
+COVER = ("--cover-title", "Test Cube for the Covers", "--cover-tags", "test, cube, calibration")
 
 spec = importlib.util.spec_from_file_location("bambu3mf", SCRIPT)
 bambu3mf = importlib.util.module_from_spec(spec)
@@ -174,20 +175,26 @@ class Bambu3mfTest(unittest.TestCase):
         self.assertTrue(data.startswith(b"\x89PNG"), path)
         return struct.unpack(">II", data[16:24])
 
+    @unittest.skipUnless(bambu3mf.find_fonts(), "no TrueType font on this machine")
     def test_delivered_files_stl_render_and_makerworld_covers(self):
-        self.build("deliver.3mf", "--stl", self.cube, "--name", "cube", extras=True)
+        self.build("deliver.3mf", "--stl", self.cube, "--name", "cube", *COVER, extras=True)
         for name, size in (("render", (1600, 1600)), ("makerworld-4x3", (1600, 1200)), ("makerworld-3x4", (1200, 1600))):
             self.assertEqual(self.png_size(self.path(f"deliver-{name}.png")), size)
+        self.assertNotEqual(read_bytes(self.path("deliver-makerworld-4x3.png")), read_bytes(self.path("deliver-render.png")))
         verts, faces = bambu3mf.read_stl(self.path("deliver.stl"))
         self.assertEqual(len(faces), 12)
         self.assertEqual(min(v[2] for v in verts), 0)
         self.assertEqual(max(v[2] for v in verts), 20)
         # several parts: one STL per distinct mesh, named after its part
-        dump_json({"parts": [{"stl": "cube.stl", "name": "cube", "copies": 2},
+        dump_json({"cover": {"title": "Two Test Parts", "tags": ["test", "cube"]},
+                   "parts": [{"stl": "cube.stl", "name": "cube", "copies": 2},
                              {"stl": "tee.stl", "name": "tee"}]}, self.path("two.json"))
         self.build("two.3mf", "--parts", self.path("two.json"), extras=True)
         self.assertTrue(os.path.isfile(self.path("two-cube.stl")))
         self.assertTrue(os.path.isfile(self.path("two-tee.stl")))
+        # the covers need a title and tags
+        proc = self.run_script("build", self.path("untitled.3mf"), "--no-check", "--stl", self.cube, "--name", "c", ok=False)
+        self.assertIn("English title and tags", proc.stderr)
         self.build("bare.3mf", "--stl", self.cube, "--name", "cube", "--no-extras")
         self.assertFalse(os.path.exists(self.path("bare.stl")))
         self.assertFalse(os.path.exists(self.path("bare-render.png")))
@@ -252,7 +259,7 @@ class Bambu3mfTest(unittest.TestCase):
 
     @unittest.skipUnless(bambu3mf.find_bambu_studio(), "Bambu Studio not installed")
     def test_bambu_studio_accepts_the_default_template(self):
-        proc = self.run_script("build", self.path("default.3mf"), "--stl", self.cube, "--name", "cube", "--copies", "2")
+        proc = self.run_script("build", self.path("default.3mf"), "--no-extras", "--stl", self.cube, "--name", "cube", "--copies", "2")
         self.assertIn("Bambu Studio check: OK", proc.stdout)
 
     @unittest.skipUnless(bambu3mf.find_bambu_studio(), "Bambu Studio not installed")
@@ -260,7 +267,7 @@ class Bambu3mfTest(unittest.TestCase):
         spec = {"parts": [{"stl": "cube.stl", "name": "A", "settings": {"sparse_infill_density": "10%"}},
                           {"stl": "cube.stl", "name": "B", "extruder": 2, "settings": {"sparse_infill_density": "80%"}}]}
         dump_json(spec, self.path("check.json"))
-        proc = self.run_script("build", self.path("checked.3mf"), "--parts", self.path("check.json"),
+        proc = self.run_script("build", self.path("checked.3mf"), "--no-extras", "--parts", self.path("check.json"),
                                "--set", "wall_loops=3", "--template", FOUR_SLOTS)
         self.assertIn("Bambu Studio check: OK", proc.stdout)
         grams = [float(g) for g in re.findall(r"slot \d+: ([\d.]+) g", proc.stdout)]
