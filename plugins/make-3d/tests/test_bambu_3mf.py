@@ -15,7 +15,7 @@ TEMPLATE_SHA256 = "375c0d1c7a2b851ca101aff6f63e088ad281b244f2234e6113b1d7e9e2911
 # The default template has a single filament; this older 4-slot template (Bambu Studio 02.08) covers the
 # AMS-slot features: per-part slots, filament swaps and the prime tower.
 FOUR_SLOTS = os.path.join(HERE, "fixtures", "modele_A1_4slots_02.08.3mf")
-COVER = ("--cover-title", "Test Cube for the Covers", "--cover-subtitle", "A 20 mm cube to check the cover layout",
+COVER = ("--makerworld", "--cover-title", "Test Cube for the Covers", "--cover-subtitle", "A 20 mm cube to check the cover layout",
          "--cover-tags", "test, cube, calibration")
 
 spec = importlib.util.spec_from_file_location("bambu3mf", SCRIPT)
@@ -190,18 +190,28 @@ class Bambu3mfTest(unittest.TestCase):
         dump_json({"cover": {"title": "Two Test Parts", "subtitle": "Cube and tee", "tags": ["test", "cube"]},
                    "parts": [{"stl": "cube.stl", "name": "cube", "copies": 2},
                              {"stl": "tee.stl", "name": "tee"}]}, self.path("two.json"))
-        self.build("two.3mf", "--parts", self.path("two.json"), extras=True)
+        self.build("two.3mf", "--parts", self.path("two.json"), "--makerworld", extras=True)
         self.assertTrue(os.path.isfile(self.path("two-cube.stl")))
         self.assertTrue(os.path.isfile(self.path("two-tee.stl")))
         # the covers need a title and tags
-        proc = self.run_script("build", self.path("untitled.3mf"), "--no-check", "--stl", self.cube, "--name", "c", ok=False)
+        proc = self.run_script("build", self.path("untitled.3mf"), "--no-check", "--stl", self.cube, "--name", "c",
+                               "--makerworld", ok=False)
         self.assertIn("one-line subtitle", proc.stderr)
         # the title must fit on one line
-        long_title = ["--cover-title", "A Very Long Title That Explains Far Too Much About This Little Test Cube",
+        long_title = ["--makerworld", "--cover-title", "A Very Long Title That Explains Far Too Much About This Little Test Cube",
                       "--cover-subtitle", "short", "--cover-tags", "test"]
         proc = self.run_script("build", self.path("long.3mf"), "--no-check", "--stl", self.cube, "--name", "c",
                                *long_title, ok=False)
         self.assertIn("does not fit on one line", proc.stderr)
+        # without --makerworld: STL and render, but no covers and no cover text needed
+        out = self.build("plain.3mf", "--stl", self.cube, "--name", "cube", extras=True).stdout
+        self.assertTrue(os.path.isfile(self.path("plain.stl")))
+        self.assertTrue(os.path.isfile(self.path("plain-render.png")))
+        self.assertFalse(os.path.exists(self.path("plain-makerworld-4x3.png")))
+        self.assertFalse(os.path.exists(self.path("plain-makerworld-3x4.png")))
+        self.assertNotIn("makerworld", out)
+        self.assertIn("without --makerworld",
+                      self.build("note.3mf", "--stl", self.cube, "--name", "c", "--cover-title", "T", extras=True).stdout)
         self.build("bare.3mf", "--stl", self.cube, "--name", "cube", "--no-extras")
         self.assertFalse(os.path.exists(self.path("bare.stl")))
         self.assertFalse(os.path.exists(self.path("bare-render.png")))

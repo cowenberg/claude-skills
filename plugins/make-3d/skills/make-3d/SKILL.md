@@ -1,6 +1,6 @@
 ---
 name: "make-3d"
-description: "Deliver 3D-printable parts as a ready-to-print Bambu Studio project (.3mf) with their settings already in place (printer, filament, profile, walls, infill), instead of a bare STL: one part, several copies, or several parts each with its own settings and AMS slot, always delivered with the STL files, a render and 3:4 and 4:3 cover images for MakerWorld. Use whenever a part has to be designed, modeled (OpenSCAD…) or converted for printing on a Bambu Lab printer (A1 by default), when the user asks for a .3mf, a Bambu Studio file or a \"ready-to-print\" part, or wants to turn one of their Bambu Studio projects into a reusable template."
+description: "Deliver 3D-printable parts as a ready-to-print Bambu Studio project (.3mf) with their settings already in place (printer, filament, profile, walls, infill), instead of a bare STL: one part, several copies, or several parts each with its own settings and AMS slot, always delivered with the STL files and a render, plus 3:4 and 4:3 MakerWorld cover images when the user agrees to them. Use whenever a part has to be designed, modeled (OpenSCAD…) or converted for printing on a Bambu Lab printer (A1 by default), when the user asks for a .3mf, a Bambu Studio file or a \"ready-to-print\" part, or wants to turn one of their Bambu Studio projects into a reusable template."
 ---
 
 # Ready-to-print Bambu Studio project (.3mf)
@@ -22,13 +22,15 @@ Below, `SCRIPT` stands for `<skill directory>/scripts/bambu_3mf_from_template.py
 ## Building a project
 1. Model each part and export it as STL **in its print orientation** (largest flat face on the bed, no overhangs: e.g. counterbores open upwards, never on the ceiling of a counterbore). Prefer exact facets (OpenSCAD, CadQuery…) to marching cubes: closed and light mesh.
 2. Filament and AMS slot: the default template has **a single filament** (slot 1, white Bambu PLA Basic), so with it every part prints from slot 1 and `--extruder` must be 1. When the user wants another filament, another colour or several AMS slots, ask them to save any project in Bambu Studio with their AMS filaments loaded, turn it into a template with `make-template` (see "Other commands") and build with `--template`; then ask which slot holds each filament, unless they already said.
-3. Build:
-   - One part: `python3 SCRIPT build OUTPUT.3mf --stl PART.stl --name NAME --cover-title "TITLE" --cover-subtitle "ONE-LINE DESCRIPTION" --cover-tags "tag1, tag2, tag3" --set wall_loops=6` (add `--extruder N` with a template that has several slots)
-   - MakerWorld cover text (required, all in **English**, drawn on the two MakerWorld covers):
+3. **MakerWorld covers: ask first, every time.** Never make them without the user's permission. Before building, ask the user whether they want the two MakerWorld cover images (3:4 and 4:3, with an English title, subtitle and tags), unless they already answered for this model in this conversation. Only when they say yes, add `--makerworld` and the cover text below; propose the title, subtitle and tags in the same question so they can correct them. If they decline, or do not answer, build without `--makerworld`. If they ask for the covers later, run the same `build` again with `--makerworld` added.
+4. Build:
+   - One part: `python3 SCRIPT build OUTPUT.3mf --stl PART.stl --name NAME --set wall_loops=6` (add `--extruder N` with a template that has several slots)
+   - With the MakerWorld covers (only after the user said yes, see step 3): add `--makerworld --cover-title "TITLE" --cover-subtitle "ONE-LINE DESCRIPTION" --cover-tags "tag1, tag2, tag3"`.
+   - MakerWorld cover text (required with `--makerworld`, all in **English**, drawn on the two covers):
      - `--cover-title`: what the model is, on **one line**: at most about 40 characters (e.g. `Desk Cable Grommet - 80 mm`). The script shrinks it to fit and refuses a title that still does not fit, saying how many characters fit.
      - `--cover-subtitle`: **one line** under the title that says what it is for or what makes it useful: a short sentence (e.g. `Clean cable pass-through for 80 mm desk holes`) or a few key words separated by ` · ` (e.g. `PLA · No supports · Fits 80 mm holes`); at most about 70 characters.
      - `--cover-tags`: 3 to 8 short tags, comma-separated, that someone would search for on MakerWorld (e.g. `desk, cable management, grommet, office`).
-     With `PARTS.json`, put them in `"cover": {"title": "...", "subtitle": "...", "tags": ["...", "..."]}`.
+     With `PARTS.json`, put them in `"cover": {"title": "...", "subtitle": "...", "tags": ["...", "..."]}` and still pass `--makerworld`.
    - Several copies with the same settings: add `--copies N` (named `NAME-1`, `NAME-2`…).
    - Several parts, or copies with **different settings or slots** (slots other than 1 need a template with several filaments): write a `PARTS.json` and run `python3 SCRIPT build OUTPUT.3mf --parts PARTS.json`:
      ```json
@@ -42,22 +44,23 @@ Below, `SCRIPT` stands for `<skill directory>/scripts/bambu_3mf_from_template.py
       ]}
      ```
      `stl` paths are relative to the JSON file. Top-level `settings` (and `--set`) apply to the whole project; a part's `settings` apply to that part only (print settings such as walls, infill, layer height, ironing, supports; printer and filament settings are project-wide). Every part entry can have `copies`.
-   - Options: `--template OTHER.3mf` (user's template), `--spacing MM` (gap between parts, default 10), `--title`, `--no-thumbnail`, `--no-check`, `--no-extras` (only when the user does not want the files listed in step 5), `--font FONT.ttf` (cover text font; a system font is found automatically: Segoe UI or Arial on Windows, Arial on macOS, DejaVu Sans on Linux).
+   - Options: `--template OTHER.3mf` (user's template), `--spacing MM` (gap between parts, default 10), `--title`, `--no-thumbnail`, `--no-check`, `--no-extras` (only when the user does not want the STL and render of step 6), `--font FONT.ttf` (cover text font; a system font is found automatically: Segoe UI or Arial on Windows, Arial on macOS, DejaVu Sans on Linux).
    - Default finish: every project gets ironing of all top surfaces at 15 % flow and 0.08 mm line spacing (see "Reference settings"); it shows in `project settings changed`.
    - Settings must be keys that already exist in the template's project settings, with a value of the same kind (whole number, number, percentage); the script refuses anything else. Useful keys: `layer_height`, `wall_loops`, `top_shell_layers`, `bottom_shell_layers`, `sparse_infill_density` (e.g. `40%`), `sparse_infill_pattern` (e.g. `gyroid`), `ironing_type` (`no ironing` / `top` / `topmost` / `solid`), `enable_support` (`0`/`1`), `brim_type`.
-4. Read the script output:
+5. Read the script output:
    - `ERROR: ...`: nothing was written; fix the request (unknown key, wrong value type, part too large, parts do not fit on one plate…).
    - `WARNING: ... mesh is not closed`: fix the part and run again, do not deliver.
    - Other `WARNING`s (overhangs, small contact with the plate, tall part on a small base, suspicious units, inverted normals): reorient or fix the part, or change settings (`enable_support=1`, a brim), and tell the user what you chose.
    - `NOTE: N AMS slots on one plate`: the A1 swaps filament on every layer where the slots alternate, so the plate takes far longer and purges more filament (e.g. three 45 mm brackets: about 20 h on three slots instead of about 2 h 15 on one). Tell the user the time Bambu Studio reports and offer one slot, or one plate per slot, unless they want the colours. The script keeps the prime tower on the plate and the parts away from it.
+   - `NOTE: cover text given without --makerworld`: no covers were made; that is expected when the user has not agreed to them.
    - `personal data cleared`: expected with a project supplied by the user.
    - `Bambu Studio check: OK, ...`: Bambu Studio sliced the project; give the user the print time and filament per slot it reports. `REJECTED` or `FAILED`: do not deliver; fix and rebuild. `skipped`: Bambu Studio is not installed here; say that the project was not sliced.
-5. **Always deliver five kinds of files** whenever the user asks for a 3D model, all written by `build` next to `OUTPUT.3mf` (listed under `files to deliver with the project`):
-   - `OUTPUT.3mf`: the ready-to-print Bambu Studio project;
-   - the STL of each part: `OUTPUT.stl`, or `OUTPUT-<part>.stl` with several different parts (as printed, lowest point at z = 0);
-   - `OUTPUT-render.png` (1600 x 1600): a render of the model;
-   - `OUTPUT-makerworld-3x4.png` (1200 x 1600) and `OUTPUT-makerworld-4x3.png` (1600 x 1200): the cover images for MakerWorld, with the English title and the subtitle at the top and the tags at the bottom. Give the user the same title, subtitle and tags as text too, ready to paste into MakerWorld.
-   Send them all to the user (with SendUserFile if available, otherwise by giving their paths), with the list of parts, their slots and own settings, and, if useful, the OpenSCAD source. Remind them to check the slicing before printing, and that the images are renders: MakerWorld may require photos of the real print for the cover.
+6. **Deliver the files** written by `build` next to `OUTPUT.3mf` (listed under `files to deliver with the project`):
+   - always: `OUTPUT.3mf`, the ready-to-print Bambu Studio project;
+   - always: the STL of each part, `OUTPUT.stl`, or `OUTPUT-<part>.stl` with several different parts (as printed, lowest point at z = 0);
+   - always: `OUTPUT-render.png` (1600 x 1600), a render of the model;
+   - only when the user agreed in step 3: `OUTPUT-makerworld-3x4.png` (1200 x 1600) and `OUTPUT-makerworld-4x3.png` (1600 x 1200), the MakerWorld covers with the English title and subtitle at the top and the tags at the bottom; then also give the same title, subtitle and tags as text, ready to paste into MakerWorld, and say that the covers are renders: MakerWorld may require photos of the real print for the cover.
+   Send them to the user (with SendUserFile if available, otherwise by giving their paths), with the list of parts, their slots and own settings, and, if useful, the OpenSCAD source. Remind them to check the slicing before printing.
 
 ## Other commands
 - `python3 SCRIPT check PROJECT.3mf`: slice any project with Bambu Studio and report time, filament and errors.

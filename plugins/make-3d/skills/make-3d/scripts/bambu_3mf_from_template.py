@@ -7,10 +7,10 @@ Commands:
       Build a project. Checks the meshes, lays the parts out on the plate, adds a thumbnail and,
       when Bambu Studio is installed, slices the result to confirm it is accepted (--no-check to skip).
       Next to OUTPUT.3mf it also writes (unless --no-extras): the STL of each part (OUTPUT.stl, or
-      OUTPUT-<part>.stl with several parts), a render (OUTPUT-render.png, 1600 x 1600) and the
-      MakerWorld covers OUTPUT-makerworld-4x3.png (1600 x 1200) and OUTPUT-makerworld-3x4.png (1200 x 1600),
-      with the English title (--cover-title, one line), a one-line subtitle (--cover-subtitle) and tags
-      (--cover-tags) drawn on them.
+      OUTPUT-<part>.stl with several parts) and a render (OUTPUT-render.png, 1600 x 1600).
+      Only with --makerworld (when the user has asked for them): the MakerWorld covers
+      OUTPUT-makerworld-4x3.png (1600 x 1200) and OUTPUT-makerworld-3x4.png (1200 x 1600), with the English
+      title (--cover-title, one line), a one-line subtitle (--cover-subtitle) and tags (--cover-tags) drawn on them.
   check PROJECT.3mf
       Slice a project with Bambu Studio (command line) and report time, filament and errors.
   audit PROJECT.3mf
@@ -21,7 +21,7 @@ Commands:
 
 PARTS.json:
   {"cover": {"title": "Desk Cable Grommet", "subtitle": "Clean cable pass-through for 80 mm desk holes",
-             "tags": ["desk", "cable management"]},                                # MakerWorld covers
+             "tags": ["desk", "cable management"]},                     # MakerWorld covers, with --makerworld
    "settings": {"layer_height": "0.2"},                      # optional, whole project
    "parts": [{"stl": "a.stl", "name": "A", "copies": 1,      # stl is relative to the JSON file
               "extruder": 1, "settings": {"wall_loops": "3"}}]}  # settings: this part only
@@ -821,7 +821,9 @@ def make_images(parts, colours, thumbnails=True, extras=True, cover=None):
         for name, (cw, ch) in IMAGE_SIZES.items():
             info = None
             box = (0, 0, cw, ch)
-            if name.startswith("makerworld") and cover:
+            if name.startswith("makerworld"):
+                if not cover:  # MakerWorld covers only when the user asked for them (--makerworld)
+                    continue
                 info = cover_layout(cover["fonts"], cw, ch, cover["title"], cover["subtitle"], cover["tags"])
                 box = info[-1]
             targets[name] = ((cw, ch), box, COVER_FILL if info is None else 0.94, background, info)
@@ -1112,17 +1114,23 @@ def cmd_build(a):
     global_settings.update(parse_set(a.set))
     apply_settings(ps, global_settings)
 
-    # MakerWorld covers: an English title explaining the model and a few tags, drawn on both covers.
+    # MakerWorld covers: only with --makerworld, i.e. once the user has said yes to them.
+    # An English title, a one-line subtitle and a few tags are drawn on both covers.
     cover = None
-    if not a.no_extras:
-        spec_cover = (spec.get("cover") or {}) if a.parts else {}
+    spec_cover = (spec.get("cover") or {}) if a.parts else {}
+    if a.makerworld and a.no_extras:
+        fail("--makerworld and --no-extras cannot be used together")
+    if not a.makerworld and (a.cover_title or a.cover_subtitle or a.cover_tags or spec_cover):
+        print("NOTE: cover text given without --makerworld: no MakerWorld covers are made "
+              "(ask the user first, then add --makerworld)")
+    if a.makerworld:
         title_text = (a.cover_title or spec_cover.get("title") or "").strip()
         subtitle = (a.cover_subtitle or spec_cover.get("subtitle") or "").strip()
         tags = [s.strip() for s in (a.cover_tags.split(",") if a.cover_tags else spec_cover.get("tags") or []) if s.strip()]
         if not title_text or not subtitle or not tags:
             fail("the MakerWorld covers need an English title, a one-line subtitle and tags: --cover-title \"...\" "
                  "--cover-subtitle \"...\" --cover-tags \"tag1, tag2\" (or \"cover\": {\"title\": ..., \"subtitle\": ..., "
-                 "\"tags\": [...]} in PARTS.json), or --no-extras")
+                 "\"tags\": [...]} in PARTS.json)")
         if len(tags) > 8:
             fail(f"{len(tags)} cover tags: keep at most 8 so that they stay readable")
         try:
@@ -1130,7 +1138,7 @@ def cmd_build(a):
         except (OSError, ValueError, struct.error) as e:
             fail(f"cannot read the font: {e}")
         if not fonts:
-            fail("no TrueType font found for the cover text: pass --font PATH.ttf (or --no-extras)")
+            fail("no TrueType font found for the cover text: pass --font PATH.ttf")
         missing = sorted(set(fonts[0].missing(title_text)) | set(fonts[1].missing(" ".join(tags + [subtitle]))))
         if missing:
             fail(f"the cover font has no glyph for: {' '.join(missing)}")
@@ -1307,13 +1315,16 @@ def main():
     b.add_argument("--title", help="project title (default: first part name)")
     b.add_argument("--spacing", type=float, default=10.0, help="gap between parts in mm (default 10)")
     b.add_argument("--no-thumbnail", action="store_true", help="do not add a thumbnail to the project")
+    b.add_argument("--makerworld", action="store_true",
+                   help="also make the two MakerWorld covers (only once the user has agreed); needs --cover-title, "
+                        "--cover-subtitle and --cover-tags")
     b.add_argument("--cover-title", help="English title explaining the model, drawn on the MakerWorld covers")
     b.add_argument("--cover-subtitle", help="one-line English description under the title (short text or a few key "
                                             "words separated by ' · ')")
     b.add_argument("--cover-tags", help="comma-separated English tags drawn on the MakerWorld covers (at most 8)")
     b.add_argument("--font", help="TrueType font (.ttf) for the cover text (default: a system font)")
     b.add_argument("--no-extras", action="store_true",
-                   help="do not write the STL files, the render and the MakerWorld images next to OUTPUT.3mf")
+                   help="do not write the STL files and the render next to OUTPUT.3mf")
     b.add_argument("--no-check", action="store_true", help="do not slice the result with Bambu Studio")
     b.set_defaults(func=cmd_build)
     c = sub.add_parser("check", help="slice a project with Bambu Studio")
