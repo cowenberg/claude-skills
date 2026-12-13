@@ -1,21 +1,19 @@
 ---
 name: purchase-links-eu
-description: "Whenever Claude recommends a product to buy (hardware, part, accessory, gift, tool…), give verified links (5 by default) to the product's own page, in stock, at trustworthy European shops that deliver to the user's country, in a language the user reads, with a comparison table of price, shipping cost to that country and total. Use even when the user did not ask where to buy, whatever language the conversation is in."
+description: "Find where to buy a product in Europe: verified links (5 by default) to the product's own page, in stock, at trustworthy European shops that deliver to the user's country, with a comparison table of price, shipping cost and total. Use ONLY when the user runs /purchase or explicitly asks where to buy a product, for shop links, or for the best price to buy it, in any language (e.g. \"where can I buy this?\", \"où l'acheter ?\", \"find me shops for…\"). Do NOT use just because a product is recommended, compared or discussed."
 ---
 
 # European shopping links
 
 > Status: work in progress. When a rule does not fit the situation, follow its intent and tell the user.
 
-Apply this every time you recommend a product to buy, even if the user did not explicitly ask where to buy it. Write your answer in the user's language.
+Write your answer in the user's language.
 
-**Explicit trigger `/purchase`**: when a message starts with `/purchase` (the plugin's command in Claude Code, or typed as plain text elsewhere, e.g. on claude.ai), treat it as an explicit buying request: run the full search even without other buying intent, for the product named after it, or the product(s) you last recommended if none is named (ask what to buy if there is none). Options written after it ("8 offers", "refurbished", "bundle", "deliver to France", "no Amazon") apply to that request only.
+**Apply this only on an explicit request**, in one of two ways:
+- **`/purchase`**: a message that starts with `/purchase` (the plugin's command in Claude Code, or typed as plain text elsewhere, e.g. on claude.ai). Search for the product named after it, or the product(s) you last recommended if none is named (ask what to buy if there is none). Options written after it ("8 offers", "refurbished", "bundle", "deliver to France", "no Amazon") apply to that request only.
+- **An explicit question about where or how to buy a product**, in any language: "where can I buy this?", "où l'acheter ?", "find me shops / links / the best price for…", "waar kan ik dit kopen?". The product is the one named in the question, or the one being discussed.
 
-**When not to apply it**: skip the shop search, and just answer, when:
-- the user turns it off for the answer or the conversation ("no links", "just your opinion", "pas de liens", "sans liens"…) or in their instructions ("purchase-links-eu: off");
-- the product is only mentioned, with no buying intent (explaining how something works, comparing technologies, talking about something the user already owns).
-
-In the second case, you may end with one line offering to find shops ("Want me to find where to buy it?"). If unsure whether the user wants to buy, ask that one line instead of running the full search.
+**Do not apply it otherwise**: recommending, comparing or discussing a product (e.g. "which mouse should I buy?", "is model A better than model B?") does not trigger the shop search. Answer the question without shop links; you may end with one line such as "Want shop links? Use `/purchase` or ask where to buy it." If the user then asks, apply the skill.
 
 Reference files, read when needed:
 - `references/amazon.md`: Amazon's European storefronts and how to check them.
@@ -32,7 +30,6 @@ The user can set these in the conversation or in their instructions (e.g. a CLAU
 | Number of links | 5 (section 4) | "always give me 10 offers" |
 | Bundle mode | **Off** | "bundle my order", "group the shipping", "purchase-links-eu: bundle mode on" |
 | Refurbished / used | **Off** | "include refurbished", "second-hand is fine", "purchase-links-eu: refurbished on" |
-| Skill on/off | On | "no links", "purchase-links-eu: off" (see above) |
 
 **Refurbished / used** (only when turned on): after the new-item table, add a short second table, same columns plus **Condition** and **Warranty**, with up to 3 refurbished or used offers for the same reference from trustworthy sellers: the brand's official refurbished store, Amazon's own used/renewed offers sold by Amazon (e.g. "Amazon Resale", "Renewed"), retailer second-chance offers (e.g. Coolblue "Second Chance"), or refurbishment marketplaces with a seller warranty (e.g. Back Market, Refurbed). Give the condition grade and the warranty length as shown on the page (in the EU, refurbished items sold by a business usually carry at least a 1-year legal guarantee; say what the page states). The same rules apply: product page, in stock, delivers to the user's country, trust check for unknown sellers. Do not mix these offers into the new-item table. When the option is off, do not search for them; if you happen to see a refurbished offer much cheaper than the cheapest new one (about 25 % or more), mention it in one line under the table.
 

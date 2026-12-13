@@ -2,7 +2,7 @@
 
 > **Work in progress.** The rules and the output format may still change. Links, prices, stock and shipping costs are checked when the answer is written; always confirm them on the shop's site before buying.
 
-Claude skill / Claude Code plugin: whenever Claude recommends a product to buy, it gives **5 verified links** by default (up to 8 when many shops sell it at different prices, 3 per product when it recommends several, or the number you ask for) to different shops that are:
+Claude skill / Claude Code plugin: when you ask where to buy a product (or run `/purchase`), Claude gives **5 verified links** by default (up to 8 when many shops sell it at different prices, 3 per product when you ask for several, or the number you ask for) to different shops that are:
 
 - based in Europe (EU/EEA, Switzerland, United Kingdom, with a customs warning across borders);
 - trustworthy, whatever their size: large chains, official brand stores and authorised distributors, but also small independent shops and specialists that pass a trust check (company details, clear terms, independent reviews or a national trust label); no Temu/AliExpress/Wish/Shein;
@@ -34,15 +34,16 @@ Reference files: [`amazon.md`](skills/purchase-links-eu/references/amazon.md), [
 
 ### When the skill runs
 
+The skill runs **only when you ask for it**. It never adds shop links on its own.
+
 | Trigger | Example | Notes |
 |---|---|---|
-| **Automatic** | You ask "which ergonomic mouse should I buy?"; Claude recommends one and adds the shop table | The main trigger. Claude decides from the skill's description, so it is likely but not guaranteed (see below) |
-| **Asking in plain words** | "where can I buy this?", "find me the best price for…", "give me links for…" | Any clear buying request, in any language. No exact keyword needed |
+| **Asking where to buy** | "where can I buy this?", "où l'acheter ?", "find me shops / the best price for…" | An explicit question about where or how to buy a product, in any language. No exact keyword needed |
 | **`/purchase` command** (Claude Code) | `/purchase Logitech MX Master 3S` | Always runs the search. Also available as `/purchase-links-eu:purchase` if another plugin uses the name `purchase` |
 | **`/purchase` typed as text** (claude.ai and other apps without plugin commands) | `/purchase Logitech MX Master 3S` at the start of a message | The skill recognises it, as long as the skill itself is loaded |
 | **Calling the skill directly** (Claude Code) | `/purchase-links-eu:purchase-links-eu` | Works, but longer than `/purchase` |
 
-**Why the automatic trigger is not guaranteed**: Claude only sees the skill's short description until it decides to load the skill. It may judge that a message is not about buying, answer from memory, or skip the skill in a long or busy conversation. When you want the links for sure, use `/purchase`.
+A question in plain words is recognised from the skill's description, so it depends on Claude reading it as a buying request; `/purchase` always runs the search.
 
 ### The `/purchase` command
 
@@ -55,12 +56,10 @@ Reference files: [`amazon.md`](skills/purchase-links-eu/references/amazon.md), [
 - With a product name, Claude searches for that product.
 - Without one, it uses the product(s) it last recommended in the conversation, or asks what you want to buy.
 - Options after the product apply to that request only: a number of offers (`8 offers`), `refurbished`, `bundle`, a delivery country (`deliver to France`), `no Amazon`.
-- `/purchase` also runs the search when the skill would otherwise skip it (no buying intent detected, or after "no links").
 
 ### When the skill does not run
 
-- You turn it off: "no links" or "just your opinion" for one answer, or `purchase-links-eu: off` in your instructions.
-- A product is only mentioned, with no buying intent (how it works, comparing technologies, something you already own). Claude then offers in one line to find shops; answer yes or use `/purchase`.
+- Claude recommends, compares or discusses a product ("which mouse should I buy?", "is A better than B?"): it answers without shop links, and may offer them in one line. Ask where to buy it, or use `/purchase`, to get them.
 
 ## Tell Claude where you live (optional)
 
@@ -82,7 +81,6 @@ Set them in the conversation or in your instructions:
 | Number of links | 5 | `always give me 10 offers` |
 | Bundle mode | off | `purchase-links-eu: bundle mode on` |
 | Refurbished / used | off | `purchase-links-eu: refurbished on` |
-| Skill on/off | on | `no links` for one answer, or `purchase-links-eu: off` (see [When the skill does not run](#when-the-skill-does-not-run)) |
 
 **Bundle mode** groups several recommended products by shop to save shipping and reach free-shipping thresholds, and shows the cheapest combination.
 

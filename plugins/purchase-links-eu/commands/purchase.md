@@ -3,7 +3,7 @@ description: Find where to buy a product in Europe - verified shop links with a 
 argument-hint: "[product] [options: 8 offers, refurbished, bundle, deliver to <country>]"
 ---
 
-The user ran `/purchase` to get shopping links. Apply the `purchase-links-eu` skill now, as an explicit buying request: run the full shop search even if the conversation shows no buying intent, and ignore an earlier "no links" for this request.
+The user ran `/purchase` to get shopping links. Apply the `purchase-links-eu` skill now, as an explicit buying request: run the full shop search for this request.
 
 Request: $ARGUMENTS
 
