@@ -3,8 +3,8 @@
   "owner": { "name": "cowenberg" },
   "plugins": [
     {
-      "name": "bambu-3mf-projet",
-      "source": "./plugins/bambu-3mf-projet",
+      "name": "make-3d",
+      "source": "./plugins/make-3d",
       "description": "[Work in progress] Ready-to-print Bambu Studio projects (.3mf) for the Bambu Lab A1."
     },
     {

@@ -846,7 +846,7 @@ def make_images(parts, colours, thumbnails=True, extras=True, cover=None):
 def write_stl(path, verts, faces, z_offset):
     """Binary STL of one part, lowest point at z = 0."""
     with open(path, "wb") as fh:
-        fh.write(b"bambu-3mf-projet".ljust(80, b" ") + struct.pack("<I", len(faces)))
+        fh.write(b"make-3d".ljust(80, b" ") + struct.pack("<I", len(faces)))
         for f in faces:
             pts = [(verts[i][0], verts[i][1], verts[i][2] + z_offset) for i in f]
             n, _ = face_normal_area(verts, f)

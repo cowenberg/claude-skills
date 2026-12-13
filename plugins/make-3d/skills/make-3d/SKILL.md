@@ -1,5 +1,5 @@
 ---
-name: "bambu-3mf-projet"
+name: "make-3d"
 description: "Deliver 3D-printable parts as a ready-to-print Bambu Studio project (.3mf) with their settings already in place (printer, filament, profile, walls, infill), instead of a bare STL: one part, several copies, or several parts each with its own settings and AMS slot, always delivered with the STL files, a render and 3:4 and 4:3 cover images for MakerWorld. Use whenever a part has to be designed, modeled (OpenSCAD…) or converted for printing on a Bambu Lab printer (A1 by default), when the user asks for a .3mf, a Bambu Studio file or a \"ready-to-print\" part, or wants to turn one of their Bambu Studio projects into a reusable template."
 ---
 

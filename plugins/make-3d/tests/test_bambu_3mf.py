@@ -1,6 +1,6 @@
 """Tests for bambu_3mf_from_template.py. Run from the repository root:
 
-    python -m unittest discover -s plugins/bambu-3mf-projet/tests -v
+    python -m unittest discover -s plugins/make-3d/tests -v
 
 The Bambu Studio slicing test runs only when Bambu Studio is installed (or BAMBU_STUDIO is set).
 """
@@ -8,7 +8,7 @@ import importlib.util, json, os, re, shutil, struct, subprocess, sys, tempfile, 
 import xml.dom.minidom
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SKILL = os.path.join(HERE, os.pardir, "skills", "bambu-3mf-projet")
+SKILL = os.path.join(HERE, os.pardir, "skills", "make-3d")
 SCRIPT = os.path.join(SKILL, "scripts", "bambu_3mf_from_template.py")
 TEMPLATE = os.path.join(SKILL, "modele_A1.3mf")
 TEMPLATE_SHA256 = "375c0d1c7a2b851ca101aff6f63e088ad281b244f2234e6113b1d7e9e2911ead"

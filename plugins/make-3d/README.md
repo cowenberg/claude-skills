@@ -1,4 +1,4 @@
-# bambu-3mf-projet
+# make-3d
 
 > **Work in progress.** Generated projects are sliced by Bambu Studio's command line in the tests, but have not yet been printed on a real part. Expect changes; always check the slicing before printing.
 
@@ -14,9 +14,9 @@ Bambu Studio only accepts the settings of a 3MF if it contains the complete proj
 - **make-template**: turns a project saved in your Bambu Studio (any printer, filaments, version) into a clean template.
 
 ## Contents
-- `skills/bambu-3mf-projet/SKILL.md`: the method Claude follows.
-- `skills/bambu-3mf-projet/modele_A1.3mf`: the default template project.
-- `skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py`: the script (Python 3, no dependencies).
+- `skills/make-3d/SKILL.md`: the method Claude follows.
+- `skills/make-3d/modele_A1.3mf`: the default template project.
+- `skills/make-3d/scripts/bambu_3mf_from_template.py`: the script (Python 3, no dependencies).
 - `tests/fixtures/modele_A1_4slots_02.08.3mf`: the previous template (Bambu Studio 02.08, 4 AMS slots), kept to test multi-slot projects.
 - `tests/test_bambu_3mf.py`: tests (run locally; no CI yet).
 
@@ -28,30 +28,32 @@ Bambu Studio 02.09.02.60 · Bambu Lab A1, 0.4 nozzle · textured PEI plate · 1 
 For another printer, another Bambu Studio version or other filaments, save any project in your Bambu Studio with the right printer, filaments and process, and give it to Claude: the skill turns it into a template with `make-template`.
 
 ## Installation
+_Formerly named `bambu-3mf-projet` (renamed in 3.0.0): if you installed it under that name, uninstall it and install `make-3d`._
+
 **Claude Code**
 ```
 /plugin marketplace add cowenberg/claude-skills
-/plugin install bambu-3mf-projet@claude-skills
+/plugin install make-3d@claude-skills
 ```
 Update: see the repository [README](../../README.md#updating-claude-code).
 
-**claude.ai / Claude app**: add the `cowenberg/claude-skills` marketplace in claude.ai's plugin settings and install `bambu-3mf-projet` from it; claude.ai then updates it from the marketplace (see the repository [README](../../README.md#installation-claudeai--claude-app)).
+**claude.ai / Claude app**: add the `cowenberg/claude-skills` marketplace in claude.ai's plugin settings and install `make-3d` from it; claude.ai then updates it from the marketplace (see the repository [README](../../README.md#installation-claudeai--claude-app)).
 
 ## Using the script directly
-From `plugins/bambu-3mf-projet/` (`python` instead of `python3` on Windows):
+From `plugins/make-3d/` (`python` instead of `python3` on Windows):
 ```
-python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py build part.3mf --stl part.stl --name part --cover-title "Part Title in English" --cover-subtitle "What it is for, in one line" --cover-tags "tag1, tag2, tag3" --set wall_loops=4
-python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py build parts.3mf --parts parts.json
-python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py check part.3mf
-python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py audit my_project.3mf
-python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py make-template my_project.3mf my_template.3mf
+python3 skills/make-3d/scripts/bambu_3mf_from_template.py build part.3mf --stl part.stl --name part --cover-title "Part Title in English" --cover-subtitle "What it is for, in one line" --cover-tags "tag1, tag2, tag3" --set wall_loops=4
+python3 skills/make-3d/scripts/bambu_3mf_from_template.py build parts.3mf --parts parts.json
+python3 skills/make-3d/scripts/bambu_3mf_from_template.py check part.3mf
+python3 skills/make-3d/scripts/bambu_3mf_from_template.py audit my_project.3mf
+python3 skills/make-3d/scripts/bambu_3mf_from_template.py make-template my_project.3mf my_template.3mf
 ```
-`python3 skills/bambu-3mf-projet/scripts/bambu_3mf_from_template.py --help` shows every option and the `parts.json` format.
+`python3 skills/make-3d/scripts/bambu_3mf_from_template.py --help` shows every option and the `parts.json` format.
 
 ## Tests
 From the repository root:
 ```
-python -m unittest discover -s plugins/bambu-3mf-projet/tests -v
+python -m unittest discover -s plugins/make-3d/tests -v
 ```
 The Bambu Studio slicing test runs only when Bambu Studio is installed (or `BAMBU_STUDIO` points to it).
 
