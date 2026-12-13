@@ -1,6 +1,6 @@
 ---
 name: "bambu-3mf-projet"
-description: "Deliver 3D-printable parts as a ready-to-print Bambu Studio project (.3mf) with their settings already in place (printer, filament, profile, walls, infill), instead of a bare STL: one part, several copies, or several parts each with its own settings and AMS slot. Use whenever a part has to be designed, modeled (OpenSCAD…) or converted for printing on a Bambu Lab printer (A1 by default), when the user asks for a .3mf, a Bambu Studio file or a \"ready-to-print\" part, or wants to turn one of their Bambu Studio projects into a reusable template."
+description: "Deliver 3D-printable parts as a ready-to-print Bambu Studio project (.3mf) with their settings already in place (printer, filament, profile, walls, infill), instead of a bare STL: one part, several copies, or several parts each with its own settings and AMS slot, always delivered with the STL files, a render and 3:4 and 4:3 cover images for MakerWorld. Use whenever a part has to be designed, modeled (OpenSCAD…) or converted for printing on a Bambu Lab printer (A1 by default), when the user asks for a .3mf, a Bambu Studio file or a \"ready-to-print\" part, or wants to turn one of their Bambu Studio projects into a reusable template."
 ---
 
 # Ready-to-print Bambu Studio project (.3mf)
@@ -35,7 +35,7 @@ Below, `SCRIPT` stands for `<skill directory>/scripts/bambu_3mf_from_template.py
       ]}
      ```
      `stl` paths are relative to the JSON file. Top-level `settings` (and `--set`) apply to the whole project; a part's `settings` apply to that part only (print settings such as walls, infill, layer height, ironing, supports; printer and filament settings are project-wide). Every part entry can have `copies`.
-   - Options: `--template OTHER.3mf` (user's template), `--spacing MM` (gap between parts, default 10), `--title`, `--no-thumbnail`, `--no-check`.
+   - Options: `--template OTHER.3mf` (user's template), `--spacing MM` (gap between parts, default 10), `--title`, `--no-thumbnail`, `--no-check`, `--no-extras` (only when the user does not want the files listed in step 5).
    - Default finish: every project gets ironing of all top surfaces at 15 % flow and 0.08 mm line spacing (see "Reference settings"); it shows in `project settings changed`.
    - Settings must be keys that already exist in the template's project settings, with a value of the same kind (whole number, number, percentage); the script refuses anything else. Useful keys: `layer_height`, `wall_loops`, `top_shell_layers`, `bottom_shell_layers`, `sparse_infill_density` (e.g. `40%`), `sparse_infill_pattern` (e.g. `gyroid`), `ironing_type` (`no ironing` / `top` / `topmost` / `solid`), `enable_support` (`0`/`1`), `brim_type`.
 4. Read the script output:
@@ -45,7 +45,12 @@ Below, `SCRIPT` stands for `<skill directory>/scripts/bambu_3mf_from_template.py
    - `NOTE: N AMS slots on one plate`: the A1 swaps filament on every layer where the slots alternate, so the plate takes far longer and purges more filament (e.g. three 45 mm brackets: about 20 h on three slots instead of about 2 h 15 on one). Tell the user the time Bambu Studio reports and offer one slot, or one plate per slot, unless they want the colours. The script keeps the prime tower on the plate and the parts away from it.
    - `personal data cleared`: expected with a project supplied by the user.
    - `Bambu Studio check: OK, ...`: Bambu Studio sliced the project; give the user the print time and filament per slot it reports. `REJECTED` or `FAILED`: do not deliver; fix and rebuild. `skipped`: Bambu Studio is not installed here; say that the project was not sliced.
-5. Send the .3mf to the user (with SendUserFile if available, otherwise by giving its path), with the list of parts, their slots and own settings, and, if useful, the OpenSCAD source. Remind them to check the slicing before printing.
+5. **Always deliver five kinds of files** whenever the user asks for a 3D model, all written by `build` next to `OUTPUT.3mf` (listed under `files to deliver with the project`):
+   - `OUTPUT.3mf`: the ready-to-print Bambu Studio project;
+   - the STL of each part: `OUTPUT.stl`, or `OUTPUT-<part>.stl` with several different parts (as printed, lowest point at z = 0);
+   - `OUTPUT-render.png` (1600 x 1600): a render of the model;
+   - `OUTPUT-makerworld-3x4.png` (1200 x 1600) and `OUTPUT-makerworld-4x3.png` (1600 x 1200): the cover images for MakerWorld.
+   Send them all to the user (with SendUserFile if available, otherwise by giving their paths), with the list of parts, their slots and own settings, and, if useful, the OpenSCAD source. Remind them to check the slicing before printing, and that the images are renders: MakerWorld may require photos of the real print for the cover.
 
 ## Other commands
 - `python3 SCRIPT check PROJECT.3mf`: slice any project with Bambu Studio and report time, filament and errors.

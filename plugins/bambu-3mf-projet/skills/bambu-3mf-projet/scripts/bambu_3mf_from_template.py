@@ -6,6 +6,9 @@ Commands:
   build OUTPUT.3mf --parts PARTS.json [--set key=value ...]
       Build a project. Checks the meshes, lays the parts out on the plate, adds a thumbnail and,
       when Bambu Studio is installed, slices the result to confirm it is accepted (--no-check to skip).
+      Next to OUTPUT.3mf it also writes (unless --no-extras): the STL of each part (OUTPUT.stl, or
+      OUTPUT-<part>.stl with several parts), a render (OUTPUT-render.png, 1600 x 1600) and the
+      MakerWorld covers OUTPUT-makerworld-4x3.png (1600 x 1200) and OUTPUT-makerworld-3x4.png (1200 x 1600).
   check PROJECT.3mf
       Slice a project with Bambu Studio (command line) and report time, filament and errors.
   audit PROJECT.3mf
@@ -23,6 +26,7 @@ Without --template, the template project is ../modele_A1.3mf (next to SKILL.md).
 Python 3 only, no dependencies.
 """
 import argparse, hashlib, json, math, os, re, shutil, struct, subprocess, sys, tempfile, uuid, zipfile, zlib
+from array import array
 from xml.sax.saxutils import escape
 
 DEFAULT_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "modele_A1.3mf")
@@ -282,7 +286,13 @@ def layout(parts, bed, spacing):
         y -= depth + spacing
 
 
-# ---------------------------------------------------------------- thumbnail
+# ---------------------------------------------------------------- images
+
+COVER_FILL = 0.84         # share of a MakerWorld image the parts take
+SOURCE_LONG_SIDE = 2400   # resolution of the single rendering every image is scaled down from (anti-aliasing)
+IMAGE_SIZES = {"render": (1600, 1600), "makerworld-4x3": (1600, 1200), "makerworld-3x4": (1200, 1600)}
+MAX_RENDER_FACES = 400000
+
 
 def png(width, height, rgba):
     def chunk(tag, data):
@@ -292,17 +302,21 @@ def png(width, height, rgba):
             + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-def render(parts, size, colours):
-    """Shaded isometric view of the parts as laid out, as RGBA bytes."""
+def part_colour(colours, extruder):
+    r, g, b = colours[extruder - 1] if extruder - 1 < len(colours) else (200, 200, 200)
+    if (0.3 * r + 0.59 * g + 0.11 * b) / 255 < 0.3:  # keep dark filaments readable
+        r, g, b = (int(c * 0.4 + 150 * 0.6) for c in (r, g, b))
+    return r, g, b
+
+
+def project(parts, colours):
+    """Triangles of the parts as laid out, seen from the front right and above, with a flat shade each."""
     az, el = math.radians(35), math.radians(32)
     ca, sa, ce, se = math.cos(az), math.sin(az), math.cos(el), math.sin(el)
-    light = (-0.45, -0.55, 0.7)
+    key, fill = (-0.45, -0.55, 0.7), (0.6, -0.3, 0.2)
     tris = []
     for p in parts:
-        r, g, b = colours[p["extruder"] - 1] if p["extruder"] - 1 < len(colours) else (200, 200, 200)
-        lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255
-        if lum < 0.3:  # keep dark filaments readable
-            r, g, b = (int(c * 0.4 + 150 * 0.6) for c in (r, g, b))
+        r, g, b = part_colour(colours, p["extruder"])
         pts = []
         for x, y, z in p["verts"]:
             wx, wy, wz = x + p["x"], y + p["y"], z + p["size"][2] / 2
@@ -314,37 +328,148 @@ def render(parts, size, colours):
             v = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
             n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
             ln = math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2) or 1
-            shade = 0.35 + 0.65 * abs((n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / ln)
+            n = (n[0] / ln, n[1] / ln, n[2] / ln)
+            shade = (0.28 + 0.6 * abs(n[0] * key[0] + n[1] * key[1] + n[2] * key[2])
+                     + 0.18 * abs(n[0] * fill[0] + n[1] * fill[1] + n[2] * fill[2]))
+            shade = min(shade, 1.0)
             tris.append((a, b2, c, (int(r * shade), int(g * shade), int(b * shade))))
-    if not tris:
-        return None
+    return tris
+
+
+def rasterize(tris, long_side):
+    """Z-buffered scanline rendering, cropped to the parts; returns (width, height, RGBA)."""
     xs = [q[0] for t in tris for q in t[:3]]
     ys = [q[1] for t in tris for q in t[:3]]
-    scale = 0.9 * size / max(max(xs) - min(xs), max(ys) - min(ys), 1e-6)
-    ox = size / 2 - scale * (max(xs) + min(xs)) / 2
-    oy = size / 2 + scale * (max(ys) + min(ys)) / 2
-    depth = [float("inf")] * (size * size)
-    img = bytearray(size * size * 4)
-    for a, b2, c, col in tris:
-        p0, p1, p2 = [(ox + scale * q[0], oy - scale * q[1], q[2]) for q in (a, b2, c)]
-        den = (p1[1] - p2[1]) * (p0[0] - p2[0]) + (p2[0] - p1[0]) * (p0[1] - p2[1])
-        if abs(den) < 1e-9:
+    minx, maxy = min(xs), max(ys)
+    scale = (long_side - 2) / max(max(xs) - minx, maxy - min(ys), 1e-6)
+    w = int((max(xs) - minx) * scale) + 3
+    h = int((maxy - min(ys)) * scale) + 3
+    depth = array("f", [float("inf")]) * (w * h)
+    img = bytearray(w * h * 4)
+    for a, b, c, col in tris:
+        p = [((q[0] - minx) * scale + 1, (maxy - q[1]) * scale + 1, q[2]) for q in (a, b, c)]
+        (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = p
+        den = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+        if abs(den) < 1e-12:
             continue
-        x0, x1 = max(int(min(p0[0], p1[0], p2[0])), 0), min(int(max(p0[0], p1[0], p2[0])) + 1, size - 1)
-        y0, y1 = max(int(min(p0[1], p1[1], p2[1])), 0), min(int(max(p0[1], p1[1], p2[1])) + 1, size - 1)
-        for py in range(y0, y1 + 1):
-            for px in range(x0, x1 + 1):
-                w0 = ((p1[1] - p2[1]) * (px - p2[0]) + (p2[0] - p1[0]) * (py - p2[1])) / den
-                w1 = ((p2[1] - p0[1]) * (px - p2[0]) + (p0[0] - p2[0]) * (py - p2[1])) / den
-                w2 = 1 - w0 - w1
-                if w0 < -1e-6 or w1 < -1e-6 or w2 < -1e-6:
-                    continue
-                z = w0 * p0[2] + w1 * p1[2] + w2 * p2[2]
-                i = py * size + px
+        dzdx = ((z1 - z0) * (y2 - y0) - (z2 - z0) * (y1 - y0)) / den
+        dzdy = ((x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0)) / den
+        edges = ((p[0], p[1]), (p[1], p[2]), (p[2], p[0]))
+        pix = bytes((col[0], col[1], col[2], 255))
+        for py in range(max(0, math.ceil(min(y0, y1, y2) - 0.5)), min(h - 1, math.floor(max(y0, y1, y2) - 0.5)) + 1):
+            yc = py + 0.5
+            xl, xr = float("inf"), float("-inf")
+            for (ax, ay, _), (bx, by, _) in edges:
+                if (ay <= yc < by) or (by <= yc < ay):
+                    x = ax + (yc - ay) * (bx - ax) / (by - ay)
+                    xl, xr = min(xl, x), max(xr, x)
+            px0, px1 = max(0, math.ceil(xl - 0.5)), min(w - 1, math.floor(xr - 0.5))
+            if px0 > px1:
+                continue
+            z = z0 + dzdx * (px0 + 0.5 - x0) + dzdy * (yc - y0)
+            row = py * w
+            for i in range(row + px0, row + px1 + 1):
                 if z < depth[i]:
                     depth[i] = z
-                    img[i * 4:i * 4 + 4] = bytes((col[0], col[1], col[2], 255))
-    return img
+                    img[4 * i:4 * i + 4] = pix
+                z += dzdx
+    return w, h, img
+
+
+def downscale(src, sw, sh, s):
+    """Box-filter src (RGBA) by a factor s <= 1; transparent pixels give anti-aliased edges."""
+    tw, th = max(1, round(sw * s)), max(1, round(sh * s))
+    acc = array("d", [0.0]) * (tw * th * 4)
+    txs = [min(int(x * tw / sw), tw - 1) for x in range(sw)]
+    tys = [min(int(y * th / sh), th - 1) for y in range(sh)]
+    nx, ny = [0] * tw, [0] * th  # source pixels per target column / row
+    for t in txs:
+        nx[t] += 1
+    for t in tys:
+        ny[t] += 1
+    for y in range(sh):
+        srow = y * sw * 4
+        alphas = bytes(src[srow + 3:srow + 4 * sw:4])
+        first = sw - len(alphas.lstrip(b"\0"))  # skip the empty ends of the row
+        last = len(alphas.rstrip(b"\0"))
+        base = tys[y] * tw
+        for x in range(first, last):
+            k = srow + 4 * x
+            a = src[k + 3]
+            if a:
+                j = 4 * (base + txs[x])
+                acc[j] += src[k] * a
+                acc[j + 1] += src[k + 1] * a
+                acc[j + 2] += src[k + 2] * a
+                acc[j + 3] += a
+    out = bytearray(tw * th * 4)
+    for t in range(tw * th):
+        a = acc[4 * t + 3]
+        if a:
+            out[4 * t:4 * t + 4] = bytes((int(acc[4 * t] / a), int(acc[4 * t + 1] / a), int(acc[4 * t + 2] / a),
+                                          min(255, int(a / (nx[t % tw] * ny[t // tw])))))
+    return tw, th, out
+
+
+def compose(img, iw, ih, cw, ch, background):
+    """Centre img on a cw x ch canvas: a vertical gradient (top, bottom RGB) or transparent (None)."""
+    canvas = bytearray(cw * ch * 4)
+    if background:
+        (r0, g0, b0), (r1, g1, b1) = background
+        for y in range(ch):
+            f = y / max(ch - 1, 1)
+            canvas[y * cw * 4:(y + 1) * cw * 4] = bytes((int(r0 + (r1 - r0) * f), int(g0 + (g1 - g0) * f),
+                                                         int(b0 + (b1 - b0) * f), 255)) * cw
+    ox, oy = (cw - iw) // 2, (ch - ih) // 2
+    for y in range(ih):
+        for x in range(iw):
+            k = (y * iw + x) * 4
+            a = img[k + 3]
+            if not a:
+                continue
+            j = ((y + oy) * cw + x + ox) * 4
+            if a == 255 or not background:
+                canvas[j:j + 4] = img[k:k + 4]
+            else:
+                canvas[j:j + 3] = bytes(int(img[k + c] * a / 255 + canvas[j + c] * (255 - a) / 255) for c in range(3))
+    return canvas
+
+
+def make_images(parts, colours, thumbnails=True, extras=True):
+    """PNG files: 3MF thumbnails (Metadata/...) and, with extras, the render and the MakerWorld covers."""
+    if not (thumbnails or extras) or sum(len(p["faces"]) for p in parts) > MAX_RENDER_FACES:
+        return {}
+    tris = project(parts, colours)
+    if not tris:
+        return {}
+    sw, sh, src = rasterize(tris, SOURCE_LONG_SIDE if extras else 520)
+    lum = sum(0.3 * r + 0.59 * g + 0.11 * b for r, g, b in (part_colour(colours, p["extruder"]) for p in parts)) / len(parts) / 255
+    background = ((58, 63, 71), (24, 27, 31)) if lum > 0.55 else ((244, 246, 249), (210, 215, 222))
+    out = {}
+    targets = []
+    if extras:
+        targets += [(name, size, COVER_FILL, background) for name, size in IMAGE_SIZES.items()]
+    if thumbnails:
+        targets += [("Metadata/plate_1.png", (256, 256), 0.9, None), ("Metadata/plate_1_small.png", (128, 128), 0.9, None)]
+    # Scale the source once to the largest target, then derive the smaller ones from it.
+    scales = {name: min(fill * cw / sw, fill * ch / sh, 1.0) for name, (cw, ch), fill, _ in targets}
+    top = max(scales.values())
+    bw, bh, big = downscale(src, sw, sh, top)
+    for name, (cw, ch), fill, bg in targets:
+        s = scales[name] / top
+        iw, ih, img = (bw, bh, big) if s >= 0.999 else downscale(big, bw, bh, s)
+        out[name] = png(cw, ch, compose(img, iw, ih, cw, ch, bg))
+    return out
+
+
+def write_stl(path, verts, faces, z_offset):
+    """Binary STL of one part, lowest point at z = 0."""
+    with open(path, "wb") as fh:
+        fh.write(b"bambu-3mf-projet".ljust(80, b" ") + struct.pack("<I", len(faces)))
+        for f in faces:
+            pts = [(verts[i][0], verts[i][1], verts[i][2] + z_offset) for i in f]
+            n, _ = face_normal_area(verts, f)
+            fh.write(struct.pack("<12fH", *n, *pts[0], *pts[1], *pts[2], 0))
 
 
 def filament_colours(ps):
@@ -357,8 +482,9 @@ def filament_colours(ps):
 
 # ---------------------------------------------------------------- writing the project
 
-def write_project(template, parts, ps, out, title, thumbnail=True):
-    """Write a project with `parts` (dicts with name, verts, faces, size, x, y, extruder, settings)."""
+def write_project(template, parts, ps, out, title, images=None):
+    """Write a project with `parts` (dicts with name, verts, faces, size, x, y, extruder, settings).
+    `images`: PNG files from make_images(); its Metadata/plate_1*.png entries become the project thumbnails."""
     files = {}
     files["[Content_Types].xml"] = template.get("[Content_Types].xml") or (
         b'<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n'
@@ -406,13 +532,10 @@ def write_project(template, parts, ps, out, title, thumbnail=True):
 
     # Thumbnails
     thumbs = []
-    if thumbnail and sum(len(p["faces"]) for p in parts) <= 150000:
-        colours = filament_colours(ps)
-        for name, size in (("Metadata/plate_1.png", 256), ("Metadata/plate_1_small.png", 128)):
-            img = render(parts, size, colours)
-            if img is not None:
-                files[name] = png(size, size, img)
-                thumbs.append(name)
+    for name in ("Metadata/plate_1.png", "Metadata/plate_1_small.png"):
+        if (images or {}).get(name):
+            files[name] = images[name]
+            thumbs.append(name)
     root_rels = [' <Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>']
     if thumbs:
         root_rels += [' <Relationship Target="/Metadata/plate_1.png" Id="rel-2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/>',
@@ -623,6 +746,7 @@ def cmd_build(a):
         stl = e["stl"] if os.path.isabs(e["stl"]) else os.path.join(base, e["stl"])
         if stl not in meshes:
             meshes[stl] = make_part(stl, "", 1, {})
+            meshes[stl]["label"] = e["name"]
         for k in range(copies):
             p = dict(meshes[stl])
             p.update(name=e["name"] if copies == 1 else f"{e['name']}-{k + 1}", extruder=extruder, settings=settings)
@@ -672,7 +796,26 @@ def cmd_build(a):
         keys = set(filter(None, d[0].split(";"))) | {k for k in global_settings if not k.startswith(NOT_PER_PART)}
         d[0] = ";".join(sorted(keys))
     title = a.title or parts[0]["name"]
-    written = write_project(template, parts, ps, a.out, title, thumbnail=not a.no_thumbnail)
+    images = make_images(parts, filament_colours(ps), thumbnails=not a.no_thumbnail, extras=not a.no_extras)
+    written = write_project(template, parts, ps, a.out, title, images)
+
+    # Files delivered with the project: the STL of each part and the images for MakerWorld.
+    delivered = []
+    if not a.no_extras:
+        stem = os.path.splitext(a.out)[0]
+        for stl, m in meshes.items():
+            name = re.sub(r"[^A-Za-z0-9._-]+", "_", m["label"]).strip("_") or "part"
+            out_stl = f"{stem}.stl" if len(meshes) == 1 else f"{stem}-{name}.stl"
+            if os.path.abspath(out_stl) == os.path.abspath(stl):
+                delivered.append(f"{out_stl} (the input STL, left as it is)")
+                continue
+            write_stl(out_stl, m["verts"], m["faces"], m["size"][2] / 2)
+            delivered.append(out_stl)
+        for name in IMAGE_SIZES:
+            if name in images:
+                with open(f"{stem}-{name}.png", "wb") as fh:
+                    fh.write(images[name])
+                delivered.append(f"{stem}-{name}.png ({IMAGE_SIZES[name][0]} x {IMAGE_SIZES[name][1]})")
 
     print(f"{a.out}: {len(parts)} part(s) on the plate")
     for p in parts:
@@ -684,6 +827,12 @@ def cmd_build(a):
     if tower_note:
         print(tower_note)
     print("thumbnail: " + ("added" if "Metadata/plate_1.png" in written else "none"))
+    if delivered:
+        print("files to deliver with the project:")
+        for f in delivered:
+            print(f"  {f}")
+    elif not a.no_extras:
+        print(f"WARNING: no render or MakerWorld images (more than {MAX_RENDER_FACES} triangles)")
     if cleared:
         print(f"personal data cleared: {', '.join(cleared)}")
     if not problems:
@@ -716,7 +865,7 @@ def cmd_make_template(a):
     bed = bed_geometry(ps)
     empty = [{"name": "piece", "verts": [], "faces": [], "size": [0, 0, 0], "x": bed[0], "y": bed[1],
               "extruder": 1, "settings": {}}]
-    write_project(files, empty, ps, a.out, "piece", thumbnail=False)
+    write_project(files, empty, ps, a.out, "piece")
     data = open(a.out, "rb").read()
     found = audit(read_zip(a.out))
     fil = ps.get("filament_settings_id", [])
@@ -749,7 +898,9 @@ def main():
     b.add_argument("--template", default=DEFAULT_TEMPLATE, help="template .3mf project (default: modele_A1.3mf)")
     b.add_argument("--title", help="project title (default: first part name)")
     b.add_argument("--spacing", type=float, default=10.0, help="gap between parts in mm (default 10)")
-    b.add_argument("--no-thumbnail", action="store_true", help="do not add a thumbnail")
+    b.add_argument("--no-thumbnail", action="store_true", help="do not add a thumbnail to the project")
+    b.add_argument("--no-extras", action="store_true",
+                   help="do not write the STL files, the render and the MakerWorld images next to OUTPUT.3mf")
     b.add_argument("--no-check", action="store_true", help="do not slice the result with Bambu Studio")
     b.set_defaults(func=cmd_build)
     c = sub.add_parser("check", help="slice a project with Bambu Studio")

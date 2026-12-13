@@ -79,8 +79,9 @@ class Bambu3mfTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         return proc
 
-    def build(self, out, *args, ok=True):
-        return self.run_script("build", self.path(out), "--no-check", *args, ok=ok)
+    def build(self, out, *args, ok=True, extras=False):
+        # The STL, render and MakerWorld images take a few seconds: only the test that checks them builds them.
+        return self.run_script("build", self.path(out), "--no-check", *(() if extras else ("--no-extras",)), *args, ok=ok)
 
     def read(self, out):
         with zipfile.ZipFile(self.path(out)) as z:
@@ -167,6 +168,29 @@ class Bambu3mfTest(unittest.TestCase):
         self.assertIn(b"plate_1_small.png", files["_rels/.rels"])
         self.build("nothumb.3mf", "--stl", self.cube, "--name", "cube", "--no-thumbnail")
         self.assertNotIn("Metadata/plate_1.png", self.read("nothumb.3mf"))
+
+    def png_size(self, path):
+        data = read_bytes(path)
+        self.assertTrue(data.startswith(b"\x89PNG"), path)
+        return struct.unpack(">II", data[16:24])
+
+    def test_delivered_files_stl_render_and_makerworld_covers(self):
+        self.build("deliver.3mf", "--stl", self.cube, "--name", "cube", extras=True)
+        for name, size in (("render", (1600, 1600)), ("makerworld-4x3", (1600, 1200)), ("makerworld-3x4", (1200, 1600))):
+            self.assertEqual(self.png_size(self.path(f"deliver-{name}.png")), size)
+        verts, faces = bambu3mf.read_stl(self.path("deliver.stl"))
+        self.assertEqual(len(faces), 12)
+        self.assertEqual(min(v[2] for v in verts), 0)
+        self.assertEqual(max(v[2] for v in verts), 20)
+        # several parts: one STL per distinct mesh, named after its part
+        dump_json({"parts": [{"stl": "cube.stl", "name": "cube", "copies": 2},
+                             {"stl": "tee.stl", "name": "tee"}]}, self.path("two.json"))
+        self.build("two.3mf", "--parts", self.path("two.json"), extras=True)
+        self.assertTrue(os.path.isfile(self.path("two-cube.stl")))
+        self.assertTrue(os.path.isfile(self.path("two-tee.stl")))
+        self.build("bare.3mf", "--stl", self.cube, "--name", "cube", "--no-extras")
+        self.assertFalse(os.path.exists(self.path("bare.stl")))
+        self.assertFalse(os.path.exists(self.path("bare-render.png")))
 
     def test_mesh_warnings(self):
         self.assertIn("mesh is not closed", self.build("o.3mf", "--stl", self.path("open.stl"), "--name", "o").stdout)
