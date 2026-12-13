@@ -8,7 +8,7 @@ Claude Code plugin marketplace that gathers my skills. Each plugin has its own `
 - `README.md`: list of plugins and installation.
 - `LICENSE`: MIT license, for the whole repository.
 
-Current plugins, all work in progress: `bambu-3mf-projet`, `purchase-links-eu`, `dev-orchestration`.
+Current plugins, all work in progress: `make-3d`, `purchase-links-eu`, `dev-orchestration`.
 
 ## Rules
 - All repository content is written in English: documentation, descriptions, manifests, skills, script messages and comments, commit messages. This applies even when the conversation with Claude is in another language.
@@ -19,7 +19,7 @@ Current plugins, all work in progress: `bambu-3mf-projet`, `purchase-links-eu`, 
 ## Working on the repository (branches and worktrees)
 Several Claude sessions may work on this repository at the same time, one per plugin. To keep them apart:
 - At the start of the session, bring the local copy up to date with `main`: `git fetch --prune`, then fast-forward the main checkout (`git pull --ff-only`). Untracked files left by other sessions do not block it; if the fast-forward is refused, tell the user instead of forcing it. Create new worktrees from `origin/main`; in a worktree that already exists, rebase its branch on `origin/main`.
-- Work on a branch named `<plugin>/<topic>` (e.g. `bambu-3mf-projet/multi-parts`), or `repo/<topic>` for repository-wide changes. Never create a branch named just `<plugin>`: git would then refuse every `<plugin>/<topic>` branch.
+- Work on a branch named `<plugin>/<topic>` (e.g. `make-3d/multi-parts`), or `repo/<topic>` for repository-wide changes. Never create a branch named just `<plugin>`: git would then refuse every `<plugin>/<topic>` branch.
 - One plugin per branch: a branch (and its worktree, if any) changes only the files of one plugin, under `plugins/<plugin>/`, plus, when needed, that plugin's own entry in `.claude-plugin/marketplace.json` and its row in the root `README.md`. Repository-wide files (root `CLAUDE.md`, the rest of `README.md`, `LICENSE`…) go on a separate `repo/<topic>` branch that touches no plugin.
 - A branch is enough; a worktree is needed only in some cases. The main checkout stays on `main` between sessions, and every session that uses it sees the same files, so switching it to another branch changes the files under any other session working there.
   - **Branch in the main checkout** when no other session is using it: `git status` shows it on `main` with no changes and no untracked files. `git switch -c <plugin>/<topic>`, work, and switch back to `main` at the end of the session.
