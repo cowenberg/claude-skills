@@ -15,7 +15,8 @@ TEMPLATE_SHA256 = "375c0d1c7a2b851ca101aff6f63e088ad281b244f2234e6113b1d7e9e2911
 # The default template has a single filament; this older 4-slot template (Bambu Studio 02.08) covers the
 # AMS-slot features: per-part slots, filament swaps and the prime tower.
 FOUR_SLOTS = os.path.join(HERE, "fixtures", "modele_A1_4slots_02.08.3mf")
-COVER = ("--cover-title", "Test Cube for the Covers", "--cover-tags", "test, cube, calibration")
+COVER = ("--cover-title", "Test Cube for the Covers", "--cover-subtitle", "A 20 mm cube to check the cover layout",
+         "--cover-tags", "test, cube, calibration")
 
 spec = importlib.util.spec_from_file_location("bambu3mf", SCRIPT)
 bambu3mf = importlib.util.module_from_spec(spec)
@@ -186,7 +187,7 @@ class Bambu3mfTest(unittest.TestCase):
         self.assertEqual(min(v[2] for v in verts), 0)
         self.assertEqual(max(v[2] for v in verts), 20)
         # several parts: one STL per distinct mesh, named after its part
-        dump_json({"cover": {"title": "Two Test Parts", "tags": ["test", "cube"]},
+        dump_json({"cover": {"title": "Two Test Parts", "subtitle": "Cube and tee", "tags": ["test", "cube"]},
                    "parts": [{"stl": "cube.stl", "name": "cube", "copies": 2},
                              {"stl": "tee.stl", "name": "tee"}]}, self.path("two.json"))
         self.build("two.3mf", "--parts", self.path("two.json"), extras=True)
@@ -194,7 +195,13 @@ class Bambu3mfTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(self.path("two-tee.stl")))
         # the covers need a title and tags
         proc = self.run_script("build", self.path("untitled.3mf"), "--no-check", "--stl", self.cube, "--name", "c", ok=False)
-        self.assertIn("English title and tags", proc.stderr)
+        self.assertIn("one-line subtitle", proc.stderr)
+        # the title must fit on one line
+        long_title = ["--cover-title", "A Very Long Title That Explains Far Too Much About This Little Test Cube",
+                      "--cover-subtitle", "short", "--cover-tags", "test"]
+        proc = self.run_script("build", self.path("long.3mf"), "--no-check", "--stl", self.cube, "--name", "c",
+                               *long_title, ok=False)
+        self.assertIn("does not fit on one line", proc.stderr)
         self.build("bare.3mf", "--stl", self.cube, "--name", "cube", "--no-extras")
         self.assertFalse(os.path.exists(self.path("bare.stl")))
         self.assertFalse(os.path.exists(self.path("bare-render.png")))

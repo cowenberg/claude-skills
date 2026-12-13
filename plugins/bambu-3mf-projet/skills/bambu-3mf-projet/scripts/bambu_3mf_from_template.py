@@ -9,7 +9,8 @@ Commands:
       Next to OUTPUT.3mf it also writes (unless --no-extras): the STL of each part (OUTPUT.stl, or
       OUTPUT-<part>.stl with several parts), a render (OUTPUT-render.png, 1600 x 1600) and the
       MakerWorld covers OUTPUT-makerworld-4x3.png (1600 x 1200) and OUTPUT-makerworld-3x4.png (1200 x 1600),
-      with the English title (--cover-title) and tags (--cover-tags) drawn on them.
+      with the English title (--cover-title, one line), a one-line subtitle (--cover-subtitle) and tags
+      (--cover-tags) drawn on them.
   check PROJECT.3mf
       Slice a project with Bambu Studio (command line) and report time, filament and errors.
   audit PROJECT.3mf
@@ -19,7 +20,8 @@ Commands:
       results, attachments and personal data removed; printer, filaments and settings kept.
 
 PARTS.json:
-  {"cover": {"title": "Desk Cable Grommet", "tags": ["desk", "cable management"]},  # MakerWorld covers
+  {"cover": {"title": "Desk Cable Grommet", "subtitle": "Clean cable pass-through for 80 mm desk holes",
+             "tags": ["desk", "cable management"]},                                # MakerWorld covers
    "settings": {"layer_height": "0.2"},                      # optional, whole project
    "parts": [{"stl": "a.stl", "name": "A", "copies": 1,      # stl is relative to the JSON file
               "extruder": 1, "settings": {"wall_loops": "3"}}]}  # settings: this part only
@@ -718,71 +720,92 @@ def fill_round_rect(canvas, cw, ch, x0, y0, x1, y1, r, rgb, alpha):
             blend(canvas, cw, x, y, rgb, alpha)
 
 
-def wrap(font, text, size, max_width):
-    lines, cur = [], ""
-    for word in text.split():
-        trial = f"{cur} {word}".strip()
-        if cur and font.width(trial, size) > max_width:
-            lines.append(cur)
-            cur = word
-        else:
-            cur = trial
-    return lines + ([cur] if cur else [])
+# Cover text sizes, as a share of the canvas width: start size and smallest size before giving up.
+TITLE_SIZE, TITLE_MIN = 0.062, 0.04
+SUBTITLE_SIZE, SUBTITLE_MIN = 0.03, 0.022
 
 
-def cover_layout(fonts, cw, ch, title, tags):
-    """Title lines and tag rows that fit the canvas, with their font sizes and the free box for the model."""
+def fit_line(font, text, start, minimum, max_width):
+    """Largest font size from start down to minimum at which text fits on one line, or None."""
+    size = start
+    while size >= minimum:
+        if font.width(text, size) <= max_width:
+            return size
+        size -= 1
+    return None
+
+
+def cover_text_problems(fonts, title, subtitle):
+    """Messages when the title or the subtitle cannot fit on one line of a MakerWorld cover."""
+    bold, regular = fonts
+    problems = []
+    for label, font, text, start, minimum in (("title", bold, title, TITLE_SIZE, TITLE_MIN),
+                                              ("subtitle", regular, subtitle, SUBTITLE_SIZE, SUBTITLE_MIN)):
+        fits = None
+        for name, (cw, ch) in IMAGE_SIZES.items():
+            if not name.startswith("makerworld"):
+                continue
+            room = cw - 2 * round(0.055 * min(cw, ch))
+            if fit_line(font, text, round(start * cw), round(minimum * cw), room) is None:
+                k = len(text)
+                while k and font.width(text[:k], round(minimum * cw)) > room:
+                    k -= 1
+                fits = k if fits is None else min(fits, k)
+        if fits is not None:
+            problems.append(f"the {label} does not fit on one line of the covers: {len(text)} characters, "
+                            f"about {fits} fit; shorten it")
+    return problems
+
+
+def cover_layout(fonts, cw, ch, title, subtitle, tags):
+    """Title and subtitle (one line each), tag rows, their font sizes, and the free box for the model."""
     bold, regular = fonts
     margin = round(0.055 * min(cw, ch))
-    size = round(0.062 * cw)
-    while True:
-        lines = wrap(bold, title, size, cw - 2 * margin)
-        if len(lines) <= 2 and all(bold.width(l, size) <= cw - 2 * margin for l in lines) or size <= 24:
-            break
-        size -= 2
-    tsize = max(18, round(size * 0.45))
+    room = cw - 2 * margin
+    size = fit_line(bold, title, round(TITLE_SIZE * cw), round(TITLE_MIN * cw), room) or round(TITLE_MIN * cw)
+    ssize = fit_line(regular, subtitle, round(SUBTITLE_SIZE * cw), round(SUBTITLE_MIN * cw), room) or round(SUBTITLE_MIN * cw)
+    tsize = max(18, round(TITLE_SIZE * cw * 0.42))
     pad, gap, chip_h = round(tsize * 0.7), round(tsize * 0.55), round(tsize * 1.9)
     rows, cur, cur_w = [], [], 0
     for tag in tags:
         wtag = regular.width(tag, tsize) + 2 * pad
-        if cur and cur_w + gap + wtag > cw - 2 * margin:
+        if cur and cur_w + gap + wtag > room:
             rows.append(cur)
             cur, cur_w = [], 0
         cur.append((tag, wtag))
         cur_w += (gap if cur_w else 0) + wtag
     if cur:
         rows.append(cur)
-    title_h = round(len(lines) * size * 1.18)
+    head_h = round(size * 1.18 + ssize * 1.5)
     tags_h = len(rows) * chip_h + max(len(rows) - 1, 0) * gap
-    box = (margin, margin + title_h + margin // 2, cw - 2 * margin, ch - 2 * margin - title_h - tags_h - margin)
-    return lines, size, rows, tsize, pad, gap, chip_h, margin, title_h, box
+    box = (margin, margin + head_h + margin // 2, room, ch - 2 * margin - head_h - tags_h - margin)
+    return title, size, subtitle, ssize, rows, tsize, pad, gap, chip_h, margin, box
 
 
 def draw_cover_text(canvas, cw, ch, fonts, layout_info, dark_background):
-    lines, size, rows, tsize, pad, gap, chip_h, margin, title_h, _ = layout_info
+    title, size, subtitle, ssize, rows, tsize, pad, gap, chip_h, margin, _ = layout_info
     bold, regular = fonts
     ink = (245, 246, 248) if dark_background else (28, 32, 38)
+    soft = (190, 196, 205) if dark_background else (78, 86, 98)
     chip_rgb, chip_alpha = ((255, 255, 255), 38) if dark_background else ((20, 24, 30), 24)
-    y = margin
-    for line in lines:
-        baseline = y + size * bold.ascent / (bold.ascent - bold.descent) * 1.0
-        draw_text(canvas, cw, ch, bold, line, (cw - bold.width(line, size)) / 2, baseline, size, ink)
-        y += size * 1.18
+    baseline = margin + size * bold.ascent / (bold.ascent - bold.descent)
+    draw_text(canvas, cw, ch, bold, title, (cw - bold.width(title, size)) / 2, baseline, size, ink)
+    baseline += size * 0.32 + ssize * 1.25
+    draw_text(canvas, cw, ch, regular, subtitle, (cw - regular.width(subtitle, ssize)) / 2, baseline, ssize, soft)
     y = ch - margin - len(rows) * chip_h - max(len(rows) - 1, 0) * gap
     for row in rows:
         total = sum(wt for _, wt in row) + gap * (len(row) - 1)
         x = (cw - total) / 2
         for tag, wt in row:
             fill_round_rect(canvas, cw, ch, x, y, x + wt, y + chip_h, chip_h / 2, chip_rgb, chip_alpha)
-            baseline = y + chip_h / 2 + tsize * 0.35
-            draw_text(canvas, cw, ch, regular, tag, x + pad, baseline, tsize, ink)
+            draw_text(canvas, cw, ch, regular, tag, x + pad, y + chip_h / 2 + tsize * 0.35, tsize, ink)
             x += wt + gap
         y += chip_h + gap
 
 
 def make_images(parts, colours, thumbnails=True, extras=True, cover=None):
     """PNG files: 3MF thumbnails (Metadata/...) and, with extras, the render and the MakerWorld covers.
-    cover: {"title": str, "tags": [str], "fonts": (bold, regular)} - drawn on the MakerWorld covers."""
+    cover: {"title": str, "subtitle": str, "tags": [str], "fonts": (bold, regular)} - drawn on the MakerWorld covers."""
     if not (thumbnails or extras) or sum(len(p["faces"]) for p in parts) > MAX_RENDER_FACES:
         return {}
     tris = project(parts, colours)
@@ -799,7 +822,7 @@ def make_images(parts, colours, thumbnails=True, extras=True, cover=None):
             info = None
             box = (0, 0, cw, ch)
             if name.startswith("makerworld") and cover:
-                info = cover_layout(cover["fonts"], cw, ch, cover["title"], cover["tags"])
+                info = cover_layout(cover["fonts"], cw, ch, cover["title"], cover["subtitle"], cover["tags"])
                 box = info[-1]
             targets[name] = ((cw, ch), box, COVER_FILL if info is None else 0.94, background, info)
     if thumbnails:
@@ -1094,10 +1117,12 @@ def cmd_build(a):
     if not a.no_extras:
         spec_cover = (spec.get("cover") or {}) if a.parts else {}
         title_text = (a.cover_title or spec_cover.get("title") or "").strip()
+        subtitle = (a.cover_subtitle or spec_cover.get("subtitle") or "").strip()
         tags = [s.strip() for s in (a.cover_tags.split(",") if a.cover_tags else spec_cover.get("tags") or []) if s.strip()]
-        if not title_text or not tags:
-            fail("the MakerWorld covers need an English title and tags: --cover-title \"...\" --cover-tags \"tag1, tag2\" "
-                 "(or \"cover\": {\"title\": ..., \"tags\": [...]} in PARTS.json), or --no-extras")
+        if not title_text or not subtitle or not tags:
+            fail("the MakerWorld covers need an English title, a one-line subtitle and tags: --cover-title \"...\" "
+                 "--cover-subtitle \"...\" --cover-tags \"tag1, tag2\" (or \"cover\": {\"title\": ..., \"subtitle\": ..., "
+                 "\"tags\": [...]} in PARTS.json), or --no-extras")
         if len(tags) > 8:
             fail(f"{len(tags)} cover tags: keep at most 8 so that they stay readable")
         try:
@@ -1106,10 +1131,12 @@ def cmd_build(a):
             fail(f"cannot read the font: {e}")
         if not fonts:
             fail("no TrueType font found for the cover text: pass --font PATH.ttf (or --no-extras)")
-        missing = sorted(set(fonts[0].missing(title_text)) | set(fonts[1].missing(" ".join(tags))))
+        missing = sorted(set(fonts[0].missing(title_text)) | set(fonts[1].missing(" ".join(tags + [subtitle]))))
         if missing:
             fail(f"the cover font has no glyph for: {' '.join(missing)}")
-        cover = {"title": title_text, "tags": tags, "fonts": fonts}
+        for problem in cover_text_problems(fonts, title_text, subtitle):
+            fail(problem)
+        cover = {"title": title_text, "subtitle": subtitle, "tags": tags, "fonts": fonts}
     supports_on = ps.get("enable_support") in ("1", ["1"])
 
     parts, meshes = [], {}
@@ -1281,6 +1308,8 @@ def main():
     b.add_argument("--spacing", type=float, default=10.0, help="gap between parts in mm (default 10)")
     b.add_argument("--no-thumbnail", action="store_true", help="do not add a thumbnail to the project")
     b.add_argument("--cover-title", help="English title explaining the model, drawn on the MakerWorld covers")
+    b.add_argument("--cover-subtitle", help="one-line English description under the title (short text or a few key "
+                                            "words separated by ' · ')")
     b.add_argument("--cover-tags", help="comma-separated English tags drawn on the MakerWorld covers (at most 8)")
     b.add_argument("--font", help="TrueType font (.ttf) for the cover text (default: a system font)")
     b.add_argument("--no-extras", action="store_true",
