@@ -24,6 +24,7 @@ For each shop in the table (at most the 5 cheapest, to keep the search short), i
 ## When a code counts as valid
 
 List a code only if **all** of these hold:
+- **For the exact site in the table**: the code must be valid on the same store as the offer it is applied to, down to the country version. Many shops and brands run separate stores per country or region, and their codes do not carry over (e.g. a Bluetti code for the French store failed on the EU store; Logitech fr-be, fr-fr and en-eu are separate stores; Amazon storefronts do not share codes). Accept the code only if it was found on that store itself, or if its source names that store (its domain or country version, e.g. "fr.bluetti.com", "Logitech Belgium", "valid on amazon.com.be"). A source that names only the brand or another country's store does not count. When unsure, do not list the code.
 - **Source**: the shop or brand itself; a community post from the last 14 days with at least one user confirming it worked and no recent reports that it expired; a partner-media page that states the partnership and shows an end date or a recent check date; or an influencer's own video, post or profile from the last 60 days (or a long-running code the creator still shows, with no recent reports that it expired).
 - **Not expired**: the stated end date is in the future; without an end date, the source is from the last 14 days (60 days for an influencer's own page). Comments under a video or post saying the code no longer works rule it out.
 - **Applies to this offer**: the conditions shown (minimum basket, product category or brand exclusions, sold-by-the-shop only, delivery countries, new customers only, app only, payment method) are compatible with the item and the user's delivery country. When a condition cannot be checked, say so.
@@ -42,7 +43,7 @@ Shops also lower the bill without a code: multi-buy offers ("€30 off 2 items")
 
 After the comparison table (and the refurbished table, if any), a **Promo codes** list, one line per code, best saving first:
 
-- **Shop** — `CODE`: what it gives (e.g. "-10 %", "-€15 from €100", "free shipping"); conditions; valid until <date> (or "no end date, reported on <date>"); source ([shop's promo page](URL) / [Dealabs post, 2 confirmations](URL) / [creator's video, 3 Dec](URL)); for a partner-media or influencer code, **pays <media / creator name>**; **total with code: €X** (vs €Y in the table).
+- **Shop (site, e.g. fr.bluetti.com)** — `CODE`: what it gives (e.g. "-10 %", "-€15 from €100", "free shipping"); conditions; valid until <date> (or "no end date, reported on <date>"); source ([shop's promo page](URL) / [Dealabs post, 2 confirmations](URL) / [creator's video, 3 Dec](URL)); for a partner-media or influencer code, **pays <media / creator name>**; **total with code: €X** (vs €Y in the table).
 
 Then:
 - If a code changes which offer is cheapest, say so in one line ("With `CODE`, Shop B becomes the cheapest at €X").
