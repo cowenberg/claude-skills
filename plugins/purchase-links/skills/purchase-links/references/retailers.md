@@ -8,16 +8,18 @@ Last reviewed: 2026-11-30 (trust labels checked online; shop names not individua
 
 ## Page access for automated reading
 
-Observed in real tests on 2026-11-30. Sites change their protection often: treat this as a hint, not a rule.
+Observed in real tests on 2026-11-30 and 2026-12-14. Sites change their protection often: treat this as a hint, not a rule.
 
 | Access | Shops | What to do |
 |---|---|---|
-| Fetch blocked or unreliable | Amazon (all storefronts, HTTP 503), Coolblue (403), Bambu Lab EU store (402), Pimoroni (429), Galaxus (timeout) | Do not retry fetching. Use the browser directly if the shop is a major candidate (see SKILL.md section 5), otherwise move on |
-| Readable by fetch | 3DJake, 123-3D, LDLC, Logitech store, MediaMarkt.be (long pages get cut: check the price is plausible), Vanden Borre, Bechtle, The Pi Hut, BerryBase, Kiwi Electronics | Fetch the product page and the shipping page |
+| Fetch blocked or unreliable | Amazon (all storefronts, HTTP 503), Coolblue (403), Bambu Lab EU store (402), Pimoroni (429), Galaxus (timeout) | Do not retry fetching. Use the browser directly if the shop is a major candidate (see SKILL.md section 5), otherwise move on. On 2026-12-14 the built-in browser refused amazon.com.be: if the browser refuses a site, do not retry, and mark it "not verified" |
+| Readable by fetch | 3DJake, 123-3D, LDLC, Logitech store (product and promotions pages), MediaMarkt.be (long pages get cut: check the price is plausible), Vanden Borre (long pages get cut), Bechtle, The Pi Hut, BerryBase, Kiwi Electronics, Discountoffice.be, HSC (shop.hsc.be) | Fetch the product page and the shipping page |
 
-Shops that show shipping costs only at checkout (no published rate per country): LDLC, The Pi Hut, Bambu Lab EU store (free above a threshold). Mark their shipping "not verified" unless a rate is published elsewhere on the site.
+Shops that show shipping costs only at checkout (no published rate per country): LDLC, The Pi Hut, Bambu Lab EU store (free above a threshold), HSC. Mark their shipping "not verified" unless a rate is published elsewhere on the site.
 
-Shops with a published Belgium rate (example of what to look for): 3DJake (delivery page, rate per country), 123-3D (dedicated Belgium page).
+Shops with a published Belgium rate (example of what to look for): 3DJake (delivery page, rate per country), 123-3D (dedicated Belgium page), Discountoffice.be (shipping page, one rate per order).
+
+Community deal sites for promo codes: see `promo-codes.md` (Pepper blocks fetching, Dealabs needs the browser).
 
 ## Pan-European (several country sites)
 

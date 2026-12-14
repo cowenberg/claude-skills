@@ -12,6 +12,8 @@ For each shop in the table (at most the 5 cheapest, to keep the search short), i
 1. **The shop itself**: banners or a "promo code" line on the product page, the shop's promotions / deals / coupons page, its newsletter or app offer ("10 % off your first order"). Amazon: "clip coupon" or "voucher" boxes on the product page, and promotions shown under the price.
 2. **The brand**: the brand's own site or official social accounts announcing a code valid at that shop.
 3. **Community deal sites with user confirmations**, only for recent posts: Dealabs (FR), Pepper / mydealz (DE), Pepper.com, Tweakers / Pepper.nl (NL), HotUKDeals (UK), Slickdeals (US), RedFlagDeals (CA), OzBargain (AU), or the region's equivalent.
+   - **Access**: these sites often cannot be fetched (on 2026-12-14, nl.pepper.com returned HTTP 403 and Dealabs' search page returned an empty shell, its results needing JavaScript). Then read **one** of them, the main one for the delivery country, in the browser: its search page for the product, read only, never signing in, voting or commenting. Posts marked "expired" do not count.
+   - A post for a shop that does not deliver to the user's country does not count either (e.g. a French shop's code for a Belgian user, unless that shop ships to Belgium with the code valid there).
 
 **Never use** generic coupon aggregator sites that list dozens of unverified codes per shop (pages titled "Code promo X: -70 %", "100 % working codes"…), browser-extension coupon lists, referral or affiliate codes (they pay someone), or codes found only in a search snippet.
 
@@ -24,6 +26,13 @@ List a code only if **all** of these hold:
 - **Not personal**: no single-use code issued to someone else, no employee or student code unless the user said it applies to them.
 
 Codes that need a step from the user (newsletter sign-up, first order, app download, student account) may be listed, with that step written in the conditions.
+
+## Offers without a code
+
+Shops also lower the bill without a code: multi-buy offers ("€30 off 2 items"), quantity discounts, cashback or manufacturer rebates (ODR), bonuses for trading in an old device, price-match guarantees, newsletter sign-up offers whose amount is not stated. These are not promo codes:
+- Do not put them in the code list.
+- If one applies to this request (same shop, same item, the user's country), mention it in one line after the list, with its condition (e.g. "Logitech: €30 off when buying 2 items, no code needed").
+- Count it in a total only when it applies automatically to this order (e.g. a quantity discount when the user buys that quantity); a rebate paid later is never counted in the total.
 
 ## Listing format
 

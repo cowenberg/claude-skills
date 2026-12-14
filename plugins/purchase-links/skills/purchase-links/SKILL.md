@@ -54,7 +54,7 @@ Then also determine:
 
 Before looking for shops, pin down what to buy:
 - The **exact current reference**: brand, model, variant (colour, size, capacity, connection type, edition such as "Bluetooth Edition" vs "Bolt", "for Mac", "Business", regional versions such as plug type or keyboard layout) and, when available, the manufacturer part number or EAN/UPC. Search results often mix variants and older versions; use the reference to tell them apart.
-- **Discontinued?** Check the brand's site or a large retailer. If the product is discontinued or replaced (e.g. "Discontinued, see the new version"), say so and search for the successor or an equivalent instead, unless the user wants that exact item (then look for remaining stock and say it is old stock).
+- **Discontinued?** Check the brand's site or a large retailer. Signs: "discontinued", "see the new version", a large retailer marking it "no longer available" / "nooit meer leverbaar" / "plus commercialisé", a newer model of the same line on the brand's site, or clearance prices. If the product is discontinued, replaced or being phased out, say so in one line with the successor's name and search for the successor or an equivalent instead, unless the user wants that exact item (then look for remaining stock and say it is old stock).
 - State the reference you searched for in the answer, so the user can check it is the one they want.
 
 ## 4. Rules for every link
@@ -84,7 +84,8 @@ Always check Amazon's storefront(s) for the region too, when Amazon operates the
 
 **Tools**: use web search and page fetching first. Check `references/retailers.md` for shops known to block fetching, and do not waste attempts on them. Use a browser (browser extension, built-in browser pane, computer use) only:
 - for a **major candidate** that blocks fetching: Amazon's local storefront, the delivery country's largest chain for the product type, or the brand's official store; or
-- when, without it, fewer than 3 compliant links would remain.
+- when, without it, fewer than 3 compliant links would remain; or
+- to read the region's main community deal site for promo codes when it cannot be fetched (`references/promo-codes.md`).
 
 In the browser:
 - **Read only**. Never sign in, create an account, add to basket, open the basket or checkout, or accept anything beyond declining cookies. If a price, variant or stock is only visible after adding to the basket, mark it "not verified".
@@ -117,6 +118,6 @@ Start with the region and the exact reference searched (sections 2 and 3). Then,
 - Under the table, one line per notable point: cheapest total, fastest delivery, free-shipping thresholds, third-party sellers, customs, and for each independent shop the trust evidence found.
 - With bundle mode on, add the bundle summary (section 1) after the tables.
 - With refurbished / used on, add the second table (section 1) after the new-item table.
-- Then the **Promo codes** list (`references/promo-codes.md`): one line per valid code with the shop, the code, the saving, its conditions, its end date, its source and the total with the code, best saving first; or one line saying none was found. The comparison table itself stays on prices without codes.
+- Then the **Promo codes** list (`references/promo-codes.md`): one line per valid code with the shop, the code, the saving, its conditions, its end date, its source and the total with the code, best saving first; or one line saying none was found. The comparison table itself stays on prices without codes. Offers without a code (multi-buy, quantity discounts, cashback, price-match guarantees…) go in a separate short line, not in the code list.
 
 End with one line on what was not verified, which shops were checked in the browser, and when prices and codes were checked (e.g. "Prices, shipping and stock checked on 2026-11-30; Amazon and Coolblue checked in the browser; shipping to Belgium not confirmed for LDLC.").
