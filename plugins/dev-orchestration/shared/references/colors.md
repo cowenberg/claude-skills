@@ -12,7 +12,7 @@ Every interface follows Steve Krug's *Don't Make Me Think* **and** color-wheel t
 
 ## The palette is the user's decision
 
-- Before the first screen, the orchestrator proposes a palette to the user: the base color (an existing brand color, or one chosen for the product's tone), the harmony scheme and why, the resulting colors with their roles, light and dark variants, and the contrast ratios of the main text/background pairs. Show the colors (hex values, and swatches when possible), with a recommendation.
+- The palette is part of the design plan prepared with the frontend-design skill ([design.md](design.md)). Before the first screen, the orchestrator proposes it to the user: the base color (an existing brand color, or one chosen for the product's tone), the harmony scheme and why, the resulting colors with their roles, light and dark variants, and the contrast ratios of the main text/background pairs. Show the colors (hex values, and swatches when possible), with a recommendation.
 - The user decides. The palette is recorded as a decision (`docs/decisions/YYYY-MM-DD-palette.md`) and summarized in `docs/spec/README.md`. Changing it later is again the user's decision.
 - An agent that needs a color the palette does not provide does not invent one: it asks (see [roles.md](roles.md#unclear-points-go-to-the-user)).
 

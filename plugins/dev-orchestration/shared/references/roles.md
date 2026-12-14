@@ -109,6 +109,7 @@ Read-only; writes only its report in `docs/reviews/code/` ([../templates/code-re
 One or more, per surface (mobile app, web…), named `frontend-<surface>`. Each writes only in its interface folder (plus its usability reviews in `docs/ux/`).
 
 - Interface and user experience following Steve Krug's *Don't Make Me Think*: self-explanatory screens, respected conventions, clear visual hierarchy, obviously clickable elements, needless words removed, pages scannable at a glance, errors prevented and explained simply.
+- Visual design with Anthropic's frontend-design skill, preloaded in the agent ([design.md](design.md)): screens built from the design plan the user approved (palette, typography, layout, principles), generic defaults avoided; precedence: the user's decisions, then usability and accessibility, then color-wheel harmony, then the skill's aesthetic choices.
 - Colors following color-wheel theory ([colors.md](colors.md)): one harmonious palette (monochromatic, analogous, complementary, split-complementary, triadic or tetradic scheme) decided with the user, 60-30-10 proportions, accent reserved for actions, WCAG contrast, never color alone; implemented once as tokens, used everywhere, no raw color values.
 - Each delivered screen gets a short usability review in `docs/ux/` ([../templates/usability-review.md](../templates/usability-review.md)): main task, what a hurried user understands in 5 seconds, frictions found.
 - Consumes the API exactly as the contract defines it; reviews (without modifying) the contract proposals that concern it.

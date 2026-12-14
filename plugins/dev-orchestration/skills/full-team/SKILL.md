@@ -42,7 +42,8 @@ Read only the files the current step needs:
 | [clean-code.md](${CLAUDE_PLUGIN_ROOT}/shared/references/clean-code.md) | lint, briefs, reviews |
 | [testing.md](${CLAUDE_PLUGIN_ROOT}/shared/references/testing.md) | BDD, differential and concurrency tests |
 | [performance.md](${CLAUDE_PLUGIN_ROOT}/shared/references/performance.md) | budgets, measurements |
-| [colors.md](${CLAUDE_PLUGIN_ROOT}/shared/references/colors.md) | proposing the palette, briefing or reviewing a screen |
+| [design.md](${CLAUDE_PLUGIN_ROOT}/shared/references/design.md) | preparing the design plan with the frontend-design skill, briefing or reviewing a screen |
+| [colors.md](${CLAUDE_PLUGIN_ROOT}/shared/references/colors.md) | the palette (color-wheel harmony) |
 | [documentation.md](${CLAUDE_PLUGIN_ROOT}/shared/references/documentation.md) | spec layout, decisions, CLAUDE.md, releases |
 | [templates/README.md](${CLAUDE_PLUGIN_ROOT}/shared/templates/README.md) | what the bootstrap installs and what to adapt, stack presets |
 
@@ -53,8 +54,9 @@ Read only the files the current step needs:
 3. **Install** (never copy templates by hand), in the project folder only:
    `<py> "${CLAUDE_PLUGIN_ROOT}/shared/scripts/bootstrap.py" <project> --team full --stack <component>=<preset> --git-init`
    One `--stack` per component, each in its own folder (`--stack api=java-spring --stack web=vue`; a single component at the root: `--stack python`). Presets: python, node-ts, java-spring, vue, react, flutter; each gives the component its lint config with the Clean Code limits, its checks and suites in `quality.json`, its CI setup and its `.gitignore` lines, and its own agent (`backend-<component>` or `frontend-<component>`). For a stack without a preset, name the agents with `--backend <name>` / `--frontend <surface>` and add `--lint <language>`, then adapt `quality.json` and CI by hand. The script installs agents, registry, hooks wired for this machine, CI, budgets, docs folders, `.gitignore`, a project copy of the references in `.claude/dev-orchestration/`, then runs the hook tests. It never overwrites files. Its report lists the `{{PLACEHOLDERS}}` left and the BDD tooling suggested per stack. Ask the user to restart Claude Code so the hooks apply.
-4. **Adapt to the stack**: fill the placeholders, check the generated `quality.json` commands (`on_write` lint, `on_stop` unit tests used by the stop gate, `suites`) and tool versions against current docs, agree on performance budgets. Record each technical choice as a `tech-` decision. First task: the bdd agent sets up the BDD framework and the differential harness.
-5. **Present** the organization and the plan to the user, get agreement, commit, start the first step.
+4. **Design plan** (products with a user interface), before the first screen: load the frontend-design skill (`/frontend-design:frontend-design`) and prepare its design plan — palette on a color-wheel harmony scheme, typography, layout, principles — from the spec ([design.md](${CLAUDE_PLUGIN_ROOT}/shared/references/design.md)). The user decides; record it as a decision and in the spec's *Visual identity*. If the skill is missing, follow `design.md` and tell the user how to install it.
+5. **Adapt to the stack**: fill the placeholders, check the generated `quality.json` commands (`on_write` lint, `on_stop` unit tests used by the stop gate, `suites`) and tool versions against current docs, agree on performance budgets. Record each technical choice as a `tech-` decision. First task: the bdd agent sets up the BDD framework and the differential harness.
+6. **Present** the organization and the plan to the user, get agreement, commit, start the first step.
 
 ## Procedure B — Handle a request
 

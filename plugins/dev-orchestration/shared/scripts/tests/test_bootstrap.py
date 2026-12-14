@@ -46,6 +46,8 @@ class FullTeamTest(BootstrapTestCase):
         self.assertTrue((self.target / ".claude/dev-orchestration/references/clean-code.md").exists())
         self.assertIn("color-wheel", self.read(".claude/agents/frontend-web.md"))
         self.assertTrue((self.target / ".claude/dev-orchestration/references/colors.md").exists())
+        self.assertTrue((self.target / ".claude/dev-orchestration/references/design.md").exists())
+        self.assertIn("  - frontend-design:frontend-design", self.read(".claude/agents/frontend-web.md"))
         self.assertIn("to fill in CLAUDE.md", result.stdout)
 
 

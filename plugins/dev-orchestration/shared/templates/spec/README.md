@@ -28,6 +28,10 @@ Non-negotiable rules that hold across all domains. Each one is covered by scenar
 |---|---|---|
 | {{term}} | | |
 
+## Visual identity
+
+For a product with a user interface: the design plan approved by the user ({{link to docs/decisions/…-design-plan.md}}) — palette and harmony scheme, typefaces and their roles, layout concept, principles. Implemented as design tokens in {{path}}.
+
 ## Performance budgets
 
 Summary; the numbers live in `perf/budgets.json`.

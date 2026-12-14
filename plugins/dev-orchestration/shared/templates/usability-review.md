@@ -24,6 +24,13 @@
 - Empty state: {{what is shown, what to do next}}
 - Error cases: {{how they are prevented; message wording}}
 
+## Design plan
+
+- Follows the approved design plan: {{decision link; type roles, layout pattern and tokens used}}
+- The screen's one memorable element, if any: {{…}}
+- Generic defaults avoided (or chosen by the plan): {{…}}
+- Motion: {{none / what it shows after which action; reduced motion respected}}
+
 ## Colors (color-wheel harmony)
 
 - Palette and scheme: {{decision link; monochromatic / analogous / complementary / split-complementary / triadic / tetradic}}
