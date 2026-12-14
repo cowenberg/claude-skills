@@ -3,7 +3,7 @@
 Claude Code plugin marketplace that gathers my skills. Each plugin has its own `CLAUDE.md` with its rules: read it before changing that plugin.
 
 ## Structure
-- `.claude-plugin/marketplace.json`: the `claude-skills` marketplace; lists each plugin with `source: "./plugins/<name>"`.
+- `.claude-plugin/marketplace.json`: the `claude-skills` marketplace; lists each plugin with `source: "./plugins/<name>"`. `allowCrossMarketplaceDependenciesOn` lists the other marketplaces whose plugins ours may declare as dependencies (`claude-plugins-official`: dev-orchestration depends on `frontend-design`).
 - `plugins/<name>/`: one plugin (`.claude-plugin/plugin.json`, `skills/<skill>/SKILL.md`, `README.md`, `CLAUDE.md`).
 - `README.md`: list of plugins and installation.
 - `LICENSE`: MIT license, for the whole repository.

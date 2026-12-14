@@ -1,6 +1,7 @@
 {
   "name": "claude-skills",
   "owner": { "name": "cowenberg" },
+  "allowCrossMarketplaceDependenciesOn": ["claude-plugins-official"],
   "plugins": [
     {
       "name": "make-3d",
