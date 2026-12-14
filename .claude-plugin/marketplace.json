@@ -11,7 +11,7 @@
     {
       "name": "purchase-links",
       "source": "./plugins/purchase-links",
-      "description": "[Work in progress] Verified shopping links to trustworthy shops in the user's region (Amazon included) that deliver to them, with a price + shipping comparison. Asks for the region first unless given."
+      "description": "[Work in progress] Verified shopping links to trustworthy shops in the user's region (Amazon included) that deliver to them, with a price + shipping comparison and valid promo codes. Asks for the region first unless given."
     },
     {
       "name": "dev-orchestration",

@@ -8,6 +8,7 @@ Generic skill: verified shopping links to trustworthy shops in the user's region
 - `skills/purchase-links/SKILL.md`: the skill (written in English so anyone can use it; Claude answers in the user's language). Kept short: details live in `references/`.
 - `skills/purchase-links/references/amazon.md`: Amazon's storefronts (Europe in detail, other regions listed) and how to check them.
 - `skills/purchase-links/references/trust-check.md`: trust check for small and unknown shops.
+- `skills/purchase-links/references/promo-codes.md`: promo codes: sources, validity rules, listing format.
 - `skills/purchase-links/references/retailers.md`: Europe only for now: shops per country and per field, shops that block automated reading (from real tests, dated), how to find small independent shops, and national trust labels (checked online, dated).
 - `README.md`: overview and installation.
 

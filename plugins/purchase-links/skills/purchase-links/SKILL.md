@@ -18,6 +18,7 @@ Write your answer in the user's language.
 Reference files, read when needed:
 - `references/amazon.md`: Amazon's storefronts (Europe and other regions) and how to check them.
 - `references/trust-check.md`: how to accept or reject a small or unknown shop.
+- `references/promo-codes.md`: where to find promo codes, when a code counts as valid, and how to list them.
 - `references/retailers.md`: shops per country and field (Europe only for now), which shops block automated reading, trust labels.
 
 ## 1. Options the user can set
@@ -30,6 +31,7 @@ The user can set these in the conversation or in their instructions (e.g. a CLAU
 | Number of links | 5 (section 4) | "always give me 10 offers" |
 | Bundle mode | **Off** | "bundle my order", "group the shipping", "purchase-links: bundle mode on" |
 | Refurbished / used | **Off** | "include refurbished", "second-hand is fine", "purchase-links: refurbished on" |
+| Promo codes | **On** (section 6, step 8) | "no promo codes", "purchase-links: promo codes off" |
 
 **Refurbished / used** (only when turned on): after the new-item table, add a short second table, same columns plus **Condition** and **Warranty**, with up to 3 refurbished or used offers for the same reference from trustworthy sellers: the brand's official refurbished store, Amazon's own used/renewed offers sold by Amazon (e.g. "Amazon Resale", "Renewed"), retailer second-chance offers (e.g. Coolblue "Second Chance"), or refurbishment marketplaces with a seller warranty (e.g. Back Market, Refurbed). Give the condition grade and the warranty length as shown on the page (in the EU, refurbished items sold by a business usually carry at least a 1-year legal guarantee; say what the page states). The same rules apply: product page, in stock, delivers to the user, trust check for unknown sellers. Do not mix these offers into the new-item table. When the option is off, do not search for them; if you happen to see a refurbished offer much cheaper than the cheapest new one (about 25 % or more), mention it in one line under the table.
 
@@ -98,6 +100,7 @@ In the browser:
 5. **Find the shipping cost** to the delivery country (or the standard rate within the continent, section 2) from the product page or the shop's shipping page. Take the standard home delivery rate for one unit; note any free-shipping threshold. Many shops show shipping only at checkout: then write "not verified". Across a customs border, include import taxes/duties when the shop shows them, or flag them as not included.
 6. If a page could not be read and the browser rule does not apply, the link does not count towards the minimum; give it only as an extra, marked "not verified".
 7. Search more shops until you reach the target number of compliant links. If fewer are found, give the ones found and say why (few sellers, out of stock, discontinued…). If fewer than 3 are found, also suggest an equivalent product in stock at at least 3 compliant shops, or say what to search for and where.
+8. **Promo codes**: for the shops in the table, look for promo codes that lower the final bill, following `references/promo-codes.md`. List only codes whose validity is confirmed by the shop, the brand, or a recent community post with user confirmations; never codes from generic coupon aggregators, never referral or affiliate codes. You cannot test a code at checkout (section 5), so say so.
 
 ## 7. Format
 
@@ -114,5 +117,6 @@ Start with the region and the exact reference searched (sections 2 and 3). Then,
 - Under the table, one line per notable point: cheapest total, fastest delivery, free-shipping thresholds, third-party sellers, customs, and for each independent shop the trust evidence found.
 - With bundle mode on, add the bundle summary (section 1) after the tables.
 - With refurbished / used on, add the second table (section 1) after the new-item table.
+- Then the **Promo codes** list (`references/promo-codes.md`): one line per valid code with the shop, the code, the saving, its conditions, its end date, its source and the total with the code, best saving first; or one line saying none was found. The comparison table itself stays on prices without codes.
 
-End with one line on what was not verified, which shops were checked in the browser, and when prices were checked (e.g. "Prices, shipping and stock checked on 2026-11-30; Amazon and Coolblue checked in the browser; shipping to Belgium not confirmed for LDLC.").
+End with one line on what was not verified, which shops were checked in the browser, and when prices and codes were checked (e.g. "Prices, shipping and stock checked on 2026-11-30; Amazon and Coolblue checked in the browser; shipping to Belgium not confirmed for LDLC.").

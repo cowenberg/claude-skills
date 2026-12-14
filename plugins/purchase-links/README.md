@@ -13,9 +13,11 @@ Amazon's storefronts for your region are always checked too (in Europe: .de, .fr
 
 Links always point to the product page of the recommended item (never a home, category or search page), only for items shown in stock on that page, always come from a real search, never invented, with price, stock and what could not be verified. Links are clean: tracking and affiliate parameters are removed, and no affiliate code is ever added. Results come as a **comparison table** sorted by total: price, shipping cost to your country, total, stock and delivery time. Before searching, Claude pins down the exact current reference (variant, part number) and checks whether the product is discontinued, in which case it looks for the successor. Time-limited deals are flagged with their deadline.
 
+Claude also looks for **promo codes** that lower the final bill, and lists them after the table: shop, code, saving, conditions, end date, source and total with the code. Only codes confirmed by the shop, the brand or a recent community deal post with user confirmations are listed; codes from generic coupon sites, referral and affiliate codes are never used. Claude cannot try a code at checkout, so the list says so: check the code in your basket.
+
 Claude gathers the information with web search and page fetching. It uses a browser only for major shops that block automated reading (such as Amazon) or when fewer than 3 offers could otherwise be verified, read only: it never adds to the basket or signs in, and never repeats the address or account details a signed-in browser may show.
 
-Reference files: [`amazon.md`](skills/purchase-links/references/amazon.md), [`trust-check.md`](skills/purchase-links/references/trust-check.md) and [`retailers.md`](skills/purchase-links/references/retailers.md) (Europe only for now: shops per country, shops that block automated reading, national trust labels). For other regions, Claude finds the shops with a search.
+Reference files: [`amazon.md`](skills/purchase-links/references/amazon.md), [`trust-check.md`](skills/purchase-links/references/trust-check.md), [`promo-codes.md`](skills/purchase-links/references/promo-codes.md) and [`retailers.md`](skills/purchase-links/references/retailers.md) (Europe only for now: shops per country, shops that block automated reading, national trust labels). For other regions, Claude finds the shops with a search.
 
 ## Install
 
@@ -85,6 +87,7 @@ Set them in the conversation or in your instructions:
 | Number of links | 5 | `always give me 10 offers` |
 | Bundle mode | off | `purchase-links: bundle mode on` |
 | Refurbished / used | off | `purchase-links: refurbished on` |
+| Promo codes | on | `purchase-links: promo codes off`, or `no promo codes` after `/purchase` |
 
 **Bundle mode** groups several recommended products by shop to save shipping and reach free-shipping thresholds, and shows the cheapest combination.
 
