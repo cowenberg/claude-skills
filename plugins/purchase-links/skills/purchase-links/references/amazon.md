@@ -1,6 +1,8 @@
-# Amazon in Europe
+# Amazon storefronts
 
-Amazon's European storefronts are trustworthy retailers when the offer is sold by Amazon itself, and they often ship across borders. Consider all of them, not only the one for the user's country.
+Amazon's storefronts are trustworthy retailers when the offer is sold by Amazon itself, and they often ship across borders within a region. Consider all the storefronts of the requested region, not only the one for the user's country.
+
+## Europe
 
 | Storefront | Country | Notes |
 |---|---|---|
@@ -15,11 +17,23 @@ Amazon's European storefronts are trustworthy retailers when the offer is sold b
 | amazon.ie | Ireland | |
 | amazon.co.uk | United Kingdom | Outside the EU: customs for EU deliveries (Amazon often shows an "import fees deposit" at checkout) |
 
+## Other regions
+
+| Region | Storefronts |
+|---|---|
+| North America | amazon.com (US), amazon.ca (Canada), amazon.com.mx (Mexico) |
+| South America | amazon.com.br (Brazil) |
+| Asia | amazon.co.jp (Japan), amazon.in (India), amazon.sg (Singapore) |
+| Middle East / Africa | amazon.ae (UAE), amazon.sa (Saudi Arabia), amazon.eg (Egypt), amazon.com.tr (Türkiye) |
+| Oceania | amazon.com.au (Australia) |
+
+Not exhaustive: confirm with a search which storefront serves the delivery country. US prices are shown before sales tax.
+
 ## How to use them
 
 1. **Access**: Amazon blocks automated page fetching (HTTP 503 in tests), and search snippets show stale prices (a snippet said €118 for an item really at €69.99). Verify Amazon offers in the browser (SKILL.md section 5), starting with the user's local storefront; check other storefronts only when the local one has no compliant offer or is notably expensive.
-2. Start with the user's local storefront (or the nearest one if their country has none, e.g. Luxembourg, Austria, Portugal), then compare with amazon.de, amazon.fr and others that deliver there. Recommend the storefront with the best total price (item + shipping + any import fees), and mention a notably cheaper alternative storefront.
-3. **Check delivery**: the product page must not say the item cannot be shipped to the selected location. Many items sold by Amazon ship within the EU, but third-party offers often do not.
+2. Start with the user's local storefront (or the nearest one if their country has none, e.g. Luxembourg, Austria, Portugal in Europe), then compare with the region's other storefronts that deliver there (in Europe: amazon.de, amazon.fr…). Recommend the storefront with the best total price (item + shipping + any import fees), and mention a notably cheaper alternative storefront.
+3. **Check delivery**: the product page must not say the item cannot be shipped to the selected location. Many items sold by Amazon ship within a region (e.g. the EU), but third-party offers often do not.
 4. **Check the seller**: "Ships from and sold by Amazon" (or the brand's official store) is preferred. For third-party sellers, give the seller's name and rating, or skip the offer.
 5. **Check the variant**: Amazon product pages group variants (colour, edition, "used"); make sure the price read belongs to the new item in the recommended variant.
 6. **Time-limited deals**: Amazon often shows "Ends in …" or "Deal of the day"; report the deadline (see SKILL.md section 7).

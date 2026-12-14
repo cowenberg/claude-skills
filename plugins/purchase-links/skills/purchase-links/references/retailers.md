@@ -1,5 +1,7 @@
 # Well-known European retailers (starting point)
 
+This file covers Europe only. For other regions, find the main retailers, marketplaces and trust labels with a search.
+
 Not exhaustive and may be outdated. Always confirm with a real search that the shop still exists, sells the product and delivers to the user's country. Never build a URL from this list: find the actual product page.
 
 Last reviewed: 2026-11-30 (trust labels checked online; shop names not individually re-checked).

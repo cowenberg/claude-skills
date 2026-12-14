@@ -8,9 +8,9 @@
       "description": "[Work in progress] Ready-to-print Bambu Studio projects (.3mf) for the Bambu Lab A1, delivered with STL files and a render, plus MakerWorld cover images on request."
     },
     {
-      "name": "purchase-links-eu",
-      "source": "./plugins/purchase-links-eu",
-      "description": "[Work in progress] Verified shopping links to trustworthy European shops (Amazon's European storefronts included) that deliver to the user's country."
+      "name": "purchase-links",
+      "source": "./plugins/purchase-links",
+      "description": "[Work in progress] Verified shopping links to trustworthy shops in the user's region (Amazon included) that deliver to them, with a price + shipping comparison. Asks for the region first unless given."
     },
     {
       "name": "dev-orchestration",

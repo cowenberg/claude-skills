@@ -1,0 +1,10 @@
+{
+  "name": "purchase-links",
+  "version": "7.0.0",
+  "description": "[Work in progress] On request (/purchase or \"where can I buy this?\"), Claude asks for your region (continent / country) unless given, then gives verified links (5 by default) to trustworthy shops in that region, Amazon included, that deliver to you, with a comparison of price, shipping cost and total.",
+  "author": { "name": "cowenberg" },
+  "homepage": "https://github.com/cowenberg/claude-skills/tree/main/plugins/purchase-links",
+  "repository": "https://github.com/cowenberg/claude-skills",
+  "license": "MIT",
+  "keywords": ["shopping", "price-comparison", "europe", "amazon", "links", "retail", "work-in-progress", "skill"]
+}
